@@ -57,7 +57,7 @@ export const CACHE_TTL = parseInt(process.env.NEXT_PUBLIC_CACHE_TTL || '300000',
 
 // App Metadata
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'BG Agency';
-export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '1.0.0';
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '1.6.0';
 
 /**
  * Get full API endpoint URL

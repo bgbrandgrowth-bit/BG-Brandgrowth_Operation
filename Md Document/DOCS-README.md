@@ -3,9 +3,9 @@
 | Attribute | Details |
 | :--- | :--- |
 | **Document ID** | `DOC-INDEX-MASTER` |
-| **Version** | `v1.5.0` |
+| **Version** | `v1.6.0` |
 | **Status** | `ACTIVE` |
-| **Last Updated** | `2026-10-01 10:25:00 UTC+7` |
+| **Last Updated** | `2026-10-02 15:30:00 UTC+7` |
 | **Author / Agent** | `Antigravity AI Agent` |
 | **Target Scope** | `System Architecture, Milestone Releases, Deployment & Operations` |
 
@@ -15,6 +15,7 @@
 
 | Version | Release Date & Time | Milestone Document | Key Scope |
 | :---: | :---: | :--- | :--- |
+| **v1.6.0** | 2026-10-02 15:30 UTC+7 | [RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md](./RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md) | Sidebar Redesign, RBAC Matrix Realignment (10 clean modules, 25 obsolete perms purged), People/Training Top-Nav, Recycle Bin to Admin, Full-Fit Responsive Layouts |
 | **v1.5.0** | 2026-10-01 10:25 UTC+7 | [RELEASE-V1.5.0-CONTRACTS-MANAGEMENT-AND-WORK-OPTIMIZATION.md](./RELEASE-V1.5.0-CONTRACTS-MANAGEMENT-AND-WORK-OPTIMIZATION.md) | Contracts Manage Elevation, Multi-Worker Server (`PHP_CLI_SERVER_WORKERS=8`), N+1 Query Elimination (637 $\rightarrow$ 7 queries), Sub-Route Page Caching |
 | **v1.4.0** | 2026-10-01 02:30 UTC+7 | [RELEASE-V1.4.0-FINANCE-HUB-AND-SPEED-OPTIMIZATION.md](./RELEASE-V1.4.0-FINANCE-HUB-AND-SPEED-OPTIMIZATION.md) | Centralized Finance & Treasury Hub, 2-tier sticky nav, full-width UI, query caching |
 | **v1.3.0** | 2026-09-30 18:00 UTC+7 | [RELEASE-V1.3.0-REPORTS-HUB-AND-SPEED-OPTIMIZATION.md](./RELEASE-V1.3.0-REPORTS-HUB-AND-SPEED-OPTIMIZATION.md) | Master Reports Hub, BI & operations analytics, DOM flattening, query caching |

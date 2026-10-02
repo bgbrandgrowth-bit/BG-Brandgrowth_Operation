@@ -1,3 +1,29 @@
+# RELEASE V1.6.0 - SIDEBAR REDESIGN, RBAC PERMISSION ALIGNMENT & NAVIGATION RESTRUCTURING
+
+**Implementation Date:** October 02, 2026  
+**Status:** ✅ Complete, Verified & Tested  
+**Documentation:** [`Md Document/RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md`](./Md%20Document/RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md)  
+**Scope:** Left Navigation Menu, RBAC Database & Admin Matrix, People & Training Hubs, Recycle Bin Relocation, Dashboard Layout
+
+### Key Highlights:
+1. **Sidebar Modernization & Optimization**:
+   - Linear/Stripe-inspired active state styling with soft accent backgrounds and left indicator pills.
+   - Dual-count capsule badges (`11 / 2`) replacing plain raw floating alert numbers.
+   - Real-time `⌘K` search filtering with instant clear button.
+   - Digital Vault Live Ops pulse widget transforming the 500px void into a live operations indicator.
+   - Balanced user card with online status dot and symmetrical footer utility dock.
+2. **RBAC Realignment & Obsolete Module Purge**:
+   - Purged 4 defunct modules (`studio`, `dev-ai`, `insights`, `it-support`) and 25 obsolete permissions.
+   - Realigned database, seeder, and UI matrix to strictly 10 active application modules.
+   - Re-categorized Recycle Bin permission under **Admin & Settings**.
+3. **Sub-Nav Standardisation**:
+   - Converted Organization (People) and Training to clean top-navigation bars (`PeopleTopNav`, `TrainingTopNav`) following the Reports hub pattern.
+   - Moved Recycle Bin to `/admin/recycle-bin` with full-fit responsive edge-to-edge layout.
+4. **Verification**:
+   - `npx tsc --noEmit` verified with 0 errors.
+
+---
+
 # RELEASE V1.5.1 - MAIN NAVIGATION RESTRUCTURING: MY WORK ELEVATION
 
 **Implementation Date:** October 02, 2026  
