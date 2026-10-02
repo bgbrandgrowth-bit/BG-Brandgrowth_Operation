@@ -75,36 +75,65 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<GlobalAlert[]>([])
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const fetchingRef = useRef(false)
-  const { user, permissions } = useAuth()
+  const { user, permissions, hasRole, hasAnyPermission } = useAuth()
   const pathname = usePathname()
 
   const fetchAlerts = useCallback(async () => {
     if (fetchingRef.current) return
+    if (!user?.id) {
+      setAlerts([])
+      setLastUpdated(new Date())
+      return
+    }
     fetchingRef.current = true
 
     const next: GlobalAlert[] = []
 
+    const canManageWork =
+      hasAnyPermission([
+        "work.contracts.manage",
+        "work.tasks.manage",
+        "work.deliver.manage",
+        "work.projects.manage",
+        "admin.roles.view",
+      ]) ||
+      (user?.roles?.some((r) => ["admin", "operation-director", "production_manager", "manager"].includes(r.slug)) ?? false)
+
+    const canManageCrm =
+      hasAnyPermission(["crm.contracts.view", "crm.contracts.manage"]) ||
+      (user?.roles?.some((r) => ["admin", "operation-director", "manager"].includes(r.slug)) ?? false)
+
+    const canApproveLeave =
+      hasAnyPermission(["leave.approve", "attendance.manage"]) ||
+      (user?.roles?.some((r) => ["admin", "operation-director", "manager"].includes(r.slug)) ?? false)
+
+    const canViewAdminContracts =
+      hasAnyPermission(["admin.contracts.view", "work.contracts.manage"]) ||
+      (user?.roles?.some((r) => ["admin", "operation-director"].includes(r.slug)) ?? false)
+
     // ── CRM Pending Contracts ───────────────────────────────────────────────
-    try {
-      const crmData = await crmContractsApi.getList({ per_page: 1 })
-      const pendingContracts = crmData?.stats?.pending ?? 0
-      if (pendingContracts > 0) {
-        next.push({
-          id: "crm_contract_pending",
-          severity: "info",
-          signal: "contract",
-          title: "Pending Contracts",
-          description: `${pendingContracts} contract${pendingContracts !== 1 ? "s" : ""} awaiting activation`,
-          href: "/crm/contracts",
-          count: pendingContracts,
-        })
+    if (canManageCrm) {
+      try {
+        const crmData = await crmContractsApi.getList({ per_page: 1 })
+        const pendingContracts = crmData?.stats?.pending ?? 0
+        if (pendingContracts > 0) {
+          next.push({
+            id: "crm_contract_pending",
+            severity: "info",
+            signal: "contract",
+            title: "Pending Contracts",
+            description: `${pendingContracts} contract${pendingContracts !== 1 ? "s" : ""} awaiting activation`,
+            href: "/crm/contracts",
+            count: pendingContracts,
+          })
+        }
+      } catch {
+        // silently fail
       }
-    } catch {
-      // silently fail
     }
 
     // ── Contracts (admin — expired/expiring) ───────────────────────────────
-    if (permissions.includes("admin.contracts.view")) {
+    if (canViewAdminContracts) {
       try {
         const data = await contractsApi.getOverview({ per_page: 1 })
         const stats = data?.stats ?? {}
@@ -137,23 +166,25 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
     }
 
     // ── Leave requests ─────────────────────────────────────────────────────
-    try {
-      const leaveData = await leaveRequestsApi.getAll()
-      const all = Array.isArray(leaveData) ? leaveData : (leaveData?.data ?? [])
-      const pending = all.filter((r: any) => r.status === "pending").length
-      if (pending > 0) {
-        next.push({
-          id: "leave_pending",
-          severity: "info",
-          signal: "leave",
-          title: "Pending Leave Requests",
-          description: `${pending} leave request${pending !== 1 ? "s" : ""} awaiting approval`,
-          href: "/people/leave",
-          count: pending,
-        })
+    if (canApproveLeave) {
+      try {
+        const leaveData = await leaveRequestsApi.getAll()
+        const all = Array.isArray(leaveData) ? leaveData : (leaveData?.data ?? [])
+        const pending = all.filter((r: any) => r.status === "pending").length
+        if (pending > 0) {
+          next.push({
+            id: "leave_pending",
+            severity: "info",
+            signal: "leave",
+            title: "Pending Leave Requests",
+            description: `${pending} leave request${pending !== 1 ? "s" : ""} awaiting approval`,
+            href: "/people/leave",
+            count: pending,
+          })
+        }
+      } catch {
+        // silently fail
       }
-    } catch {
-      // silently fail
     }
 
     // ── Pending event RSVPs ────────────────────────────────────────
@@ -175,11 +206,11 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
       // silently fail
     }
 
-    // ── Production Operations Alerts ───────────────────────────────────────
+    // ── Personal Work Alerts (strictly current user) ───────────────────────
     try {
       const [myTasksRes, myDeliverablesRes] = await Promise.allSettled([
         productionApi.getMyTasks(),
-        productionApi.getMyDeliverables(false, true),
+        productionApi.getMyDeliverables(false, false),
       ])
       const myTasks = myTasksRes.status === "fulfilled" && Array.isArray(myTasksRes.value?.data)
         ? myTasksRes.value.data
@@ -189,6 +220,8 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
         : []
       const now = new Date()
       now.setHours(0, 0, 0, 0)
+
+      // Overdue tasks
       const myOverdue = myTasks.filter((t: any) => {
         if (!t?.due_date) return false
         if (t.status === "done" || t.status === "cancelled") return false
@@ -210,6 +243,29 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
         })
       }
 
+      // Overdue deliverables
+      const myOverdueDeliverables = myDeliverables.filter((d: any) => {
+        if (!d?.due_date) return false
+        if (d.status === "done" || d.status === "cancelled") return false
+        const due = parseLocalDate(d.due_date)
+        if (!due) return false
+        return due.getTime() < now.getTime()
+      }).length
+
+      if (myOverdueDeliverables > 0) {
+        next.push({
+          id: "my_work_overdue_deliverables",
+          severity: "error",
+          signal: "overdue",
+          dedupe_key: "my_work_overdue_deliverables",
+          title: "My Overdue Deliverables",
+          description: `${myOverdueDeliverables} deliverable${myOverdueDeliverables !== 1 ? "s" : ""} overdue in My Work`,
+          href: "/work/my-work",
+          count: myOverdueDeliverables,
+        })
+      }
+
+      // Tasks due today
       const myDueToday = myTasks.filter((t: any) => {
         if (!t?.due_date) return false
         if (t.status === "done" || t.status === "cancelled") return false
@@ -223,27 +279,31 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
           id: "my_work_due_today",
           severity: "warning",
           signal: "today",
-          title: "Due Today",
+          title: "Tasks Due Today",
           description: `${myDueToday} task${myDueToday !== 1 ? "s" : ""} due today in My Work`,
           href: "/work/my-work",
           count: myDueToday,
         })
       }
 
-      // Active deliverables badge (incomplete, not cancelled)
-      const myActiveDeliverables = myDeliverables.filter((d: any) =>
-        d?.status !== "done" && d?.status !== "cancelled"
-      ).length
+      // Deliverables due today
+      const myDeliverablesDueToday = myDeliverables.filter((d: any) => {
+        if (!d?.due_date) return false
+        if (d.status === "done" || d.status === "cancelled") return false
+        const due = parseLocalDate(d.due_date)
+        if (!due) return false
+        return due.getTime() === now.getTime()
+      }).length
 
-      if (myActiveDeliverables > 0) {
+      if (myDeliverablesDueToday > 0) {
         next.push({
-          id: "my_work_active_deliverables",
-          severity: "info",
-          signal: "requests",
-          title: "Active Deliverables",
-          description: `${myActiveDeliverables} active deliverable${myActiveDeliverables !== 1 ? "s" : ""} in My Work`,
+          id: "my_work_deliverables_due_today",
+          severity: "warning",
+          signal: "today",
+          title: "Deliverables Due Today",
+          description: `${myDeliverablesDueToday} deliverable${myDeliverablesDueToday !== 1 ? "s" : ""} due today in My Work`,
           href: "/work/my-work",
-          count: myActiveDeliverables,
+          count: myDeliverablesDueToday,
         })
       }
 
@@ -315,146 +375,129 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
           })
         }
       }
+    } catch {
+      // silently fail
+    }
 
-      const stats = await productionApi.getStats()
-
-      if ((stats?.overdue_tasks ?? 0) > 0) {
-        next.push({
-          id: "work_overdue_tasks",
-          severity: "error",
-          signal: "overdue",
-          dedupe_key: "work_overdue",
-          title: "Overdue Tasks",
-          description: `${stats.overdue_tasks} task${stats.overdue_tasks !== 1 ? "s" : ""} overdue in delivery`,
-          href: "/work/contracts/task-board",
-          count: stats.overdue_tasks,
-        })
-      }
-
-      if ((stats?.overdue_deliverables ?? 0) > 0) {
-        next.push({
-          id: "work_overdue_deliverables",
-          severity: "error",
-          signal: "overdue",
-          dedupe_key: "work_overdue_deliverables",
-          title: "Overdue Deliverables",
-          description: `${stats.overdue_deliverables} deliverable${stats.overdue_deliverables !== 1 ? "s" : ""} overdue`,
-          href: "/work/deliverables",
-          count: stats.overdue_deliverables,
-        })
-      }
-
-      if ((stats?.today_deliverables ?? 0) > 0) {
-        next.push({
-          id: "work_today_deliverables",
-          severity: "warning",
-          signal: "overdue",
-          title: "Deliverables Due Today",
-          description: `${stats.today_deliverables} deliverable${stats.today_deliverables !== 1 ? "s" : ""} due today`,
-          href: "/work/deliverables",
-          count: stats.today_deliverables,
-        })
-      }
-
-      if ((stats?.week_deliverables ?? 0) > 0) {
-        next.push({
-          id: "work_week_deliverables",
-          severity: "info",
-          signal: "overdue",
-          title: "Deliverables Due This Week",
-          description: `${stats.week_deliverables} deliverable${stats.week_deliverables !== 1 ? "s" : ""} due in the next 7 days`,
-          href: "/work/deliverables",
-          count: stats.week_deliverables,
-        })
-      }
-
-      if ((stats?.today_tasks ?? 0) > 0) {
-        next.push({
-          id: "work_today_tasks",
-          severity: "warning",
-          signal: "overdue",
-          title: "Tasks Due Today",
-          description: `${stats.today_tasks} task${stats.today_tasks !== 1 ? "s" : ""} due today`,
-          href: "/work/contracts/task-board",
-          count: stats.today_tasks,
-        })
-      }
-
-      if ((stats?.week_tasks ?? 0) > 0) {
-        next.push({
-          id: "work_week_tasks",
-          severity: "info",
-          signal: "overdue",
-          title: "Tasks Due This Week",
-          description: `${stats.week_tasks} task${stats.week_tasks !== 1 ? "s" : ""} due in the next 7 days`,
-          href: "/work/contracts/task-board",
-          count: stats.week_tasks,
-        })
-      }
-
-      if ((stats?.in_review_48h ?? 0) > 0) {
-        next.push({
-          id: "work_review_stalled",
-          severity: "warning",
-          signal: "review",
-          title: "Tasks In Review",
-          description: `${stats.in_review_48h} task${stats.in_review_48h !== 1 ? "s" : ""} in review over 48h`,
-          href: "/work/contracts/task-board",
-          count: stats.in_review_48h,
-        })
-      }
-
-      if ((stats?.unassigned_tasks ?? 0) > 0) {
-        next.push({
-          id: "work_unassigned_tasks",
-          severity: "warning",
-          signal: "unassigned",
-          title: "Unassigned Tasks",
-          description: `${stats.unassigned_tasks} task${stats.unassigned_tasks !== 1 ? "s" : ""} need assignees`,
-          href: "/work/contracts/task-board",
-          count: stats.unassigned_tasks,
-        })
-      }
-
-      if ((stats?.new_requests ?? 0) > 0) {
-        next.push({
-          id: "work_new_requests",
-          severity: "warning",
-          signal: "requests",
-          title: "Pending Inbox Requests",
-          description: `${stats.new_requests} new request${stats.new_requests !== 1 ? "s" : ""} waiting for review`,
-          href: "/work/contracts/inbox",
-          count: stats.new_requests,
-        })
-      }
-
-      // ── Approved requests not yet converted ──────────────────────────────
+    // ── Delivery Management Alerts (Only for managers / admins) ────────────
+    if (canManageWork) {
       try {
-        const inboxRes = await productionApi.getInbox({})
-        const inboxItems = (inboxRes as any)?.data ?? []
-        const notConverted = inboxItems.filter((i: any) => i.status === "approved" && i.type !== "notification").length
-        if (notConverted > 0) {
+        const stats = await productionApi.getStats()
+
+        if ((stats?.overdue_tasks ?? 0) > 0) {
           next.push({
-            id: "work_inbox_not_converted",
+            id: "work_overdue_tasks",
+            severity: "error",
+            signal: "overdue",
+            dedupe_key: "work_overdue",
+            title: "Overdue Tasks",
+            description: `${stats.overdue_tasks} task${stats.overdue_tasks !== 1 ? "s" : ""} overdue in delivery`,
+            href: "/work/contracts/task-board",
+            count: stats.overdue_tasks,
+          })
+        }
+
+        if ((stats?.overdue_deliverables ?? 0) > 0) {
+          next.push({
+            id: "work_overdue_deliverables",
+            severity: "error",
+            signal: "overdue",
+            dedupe_key: "work_overdue_deliverables",
+            title: "Overdue Deliverables",
+            description: `${stats.overdue_deliverables} deliverable${stats.overdue_deliverables !== 1 ? "s" : ""} overdue`,
+            href: "/work/deliverables",
+            count: stats.overdue_deliverables,
+          })
+        }
+
+        if ((stats?.today_deliverables ?? 0) > 0) {
+          next.push({
+            id: "work_today_deliverables",
+            severity: "warning",
+            signal: "today",
+            title: "Deliverables Due Today",
+            description: `${stats.today_deliverables} deliverable${stats.today_deliverables !== 1 ? "s" : ""} due today`,
+            href: "/work/deliverables",
+            count: stats.today_deliverables,
+          })
+        }
+
+        if ((stats?.today_tasks ?? 0) > 0) {
+          next.push({
+            id: "work_today_tasks",
+            severity: "warning",
+            signal: "today",
+            title: "Tasks Due Today",
+            description: `${stats.today_tasks} task${stats.today_tasks !== 1 ? "s" : ""} due today`,
+            href: "/work/contracts/task-board",
+            count: stats.today_tasks,
+          })
+        }
+
+        if ((stats?.in_review_48h ?? 0) > 0) {
+          next.push({
+            id: "work_review_stalled",
+            severity: "warning",
+            signal: "review",
+            title: "Tasks In Review",
+            description: `${stats.in_review_48h} task${stats.in_review_48h !== 1 ? "s" : ""} in review over 48h`,
+            href: "/work/contracts/task-board",
+            count: stats.in_review_48h,
+          })
+        }
+
+        if ((stats?.unassigned_tasks ?? 0) > 0) {
+          next.push({
+            id: "work_unassigned_tasks",
+            severity: "warning",
+            signal: "unassigned",
+            title: "Unassigned Tasks",
+            description: `${stats.unassigned_tasks} task${stats.unassigned_tasks !== 1 ? "s" : ""} need assignees`,
+            href: "/work/contracts/task-board",
+            count: stats.unassigned_tasks,
+          })
+        }
+
+        if ((stats?.new_requests ?? 0) > 0) {
+          next.push({
+            id: "work_new_requests",
             severity: "warning",
             signal: "requests",
-            title: "Requests Not Converted",
-            description: `${notConverted} approved request${notConverted !== 1 ? "s" : ""} not yet converted to deliverable${notConverted !== 1 ? "s" : ""}`,
+            title: "Pending Inbox Requests",
+            description: `${stats.new_requests} new request${stats.new_requests !== 1 ? "s" : ""} waiting for review`,
             href: "/work/contracts/inbox",
-            count: notConverted,
+            count: stats.new_requests,
           })
+        }
+
+        // Approved requests not yet converted
+        try {
+          const inboxRes = await productionApi.getInbox({})
+          const inboxItems = (inboxRes as any)?.data ?? []
+          const notConverted = inboxItems.filter((i: any) => i.status === "approved" && i.type !== "notification").length
+          if (notConverted > 0) {
+            next.push({
+              id: "work_inbox_not_converted",
+              severity: "warning",
+              signal: "requests",
+              title: "Requests Not Converted",
+              description: `${notConverted} approved request${notConverted !== 1 ? "s" : ""} not yet converted to deliverable${notConverted !== 1 ? "s" : ""}`,
+              href: "/work/contracts/inbox",
+              count: notConverted,
+            })
+          }
+        } catch {
+          // silently fail
         }
       } catch {
         // silently fail
       }
-    } catch {
-      // silently fail
     }
 
     setAlerts(next)
     setLastUpdated(new Date())
     fetchingRef.current = false
-  }, [permissions])
+  }, [user, permissions, hasAnyPermission, hasRole])
 
   useEffect(() => {
     fetchAlerts()
@@ -493,7 +536,7 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
     return total
   }
 
-  const totalCount = alerts.reduce((sum, a) => sum + a.count, 0)
+  const totalCount = sumDeduped(alerts)
 
   const countFor = (href: string) =>
     sumDeduped(alerts.filter((a) => a.href === href))
