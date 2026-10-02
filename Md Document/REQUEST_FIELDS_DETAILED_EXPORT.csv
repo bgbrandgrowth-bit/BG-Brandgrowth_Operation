@@ -1,0 +1,35 @@
+ID,Category,Service ID,Field Key,Label,Field Type,Placeholder,Options,Sort Order,Is Active,Created At,Updated At
+1,Content Creation,Global,platform,Platform(s),multiselect,,"{""Instagram"",""Facebook"",""TikTok"",""LinkedIn"",""Other""}",1,Yes,2024-01-01,2024-01-01
+41,Content Creation,Global,content_type,Content Type,select,,"{""Blog Post"",""Social Post"",""Video Script"",""Email"",""Whitepaper""}",2,Yes,2024-01-01,2024-01-01
+3,Content Creation,Global,pieces,Number of Pieces,number,Enter quantity,NULL,3,Yes,2024-01-01,2024-01-01
+4,Content Creation,Global,tone,Tone / Voice,select,,"{""Professional"",""Casual"",""Friendly"",""Formal""}",4,Yes,2024-01-01,2024-01-01
+5,Content Creation,Global,target_audience,Target Audience,text,E.g. Small businesses,NULL,5,Yes,2024-01-01,2024-01-01
+6,Content Creation,Global,reference_url,Brief / Reference Link,text,https://...,NULL,6,Yes,2024-01-01,2024-01-01
+33,Design Production,Global,target_audience,Target Audience,text,Who is this for?,NULL,1,Yes,2024-01-01,2024-01-01
+42,Design Production,Global,design_type,Design Type,select,,"{""Logo"",""Brochure"",""Social Media"",""Website""}",2,Yes,2024-01-01,2024-01-01
+8,Design Production,Global,dimensions,Size / Dimensions,text,E.g. 1080x1080,NULL,3,Yes,2024-01-01,2024-01-01
+9,Design Production,Global,brand_colors,Brand Colours,text,E.g. #FF5733,NULL,4,Yes,2024-01-01,2024-01-01
+10,Design Production,Global,file_format,File Format(s),multiselect,,"{""PNG"",""JPEG"",""PDF"",""SVG""}",5,Yes,2024-01-01,2024-01-01
+11,Design Production,Global,reference_url,Reference Link,text,https://...,NULL,6,Yes,2024-01-01,2024-01-01
+12,Digital Marketing,Global,platform,Platform(s),multiselect,,"{""Google Ads"",""Facebook Ads"",""LinkedIn Ads""}",1,Yes,2024-01-01,2024-01-01
+13,Digital Marketing,Global,objective,Campaign Objective,select,,"{""Lead Generation"",""Sales"",""Awareness"",""Engagement""}",2,Yes,2024-01-01,2024-01-01
+14,Digital Marketing,Global,monthly_budget,Est. Monthly Budget,text,E.g. $500-$1000,NULL,3,Yes,2024-01-01,2024-01-01
+15,Digital Marketing,Global,target_audience,Target Audience,textarea,Describe your audience,NULL,4,Yes,2024-01-01,2024-01-01
+16,Digital Marketing,Global,landing_page,Landing Page URL,text,https://...,NULL,5,Yes,2024-01-01,2024-01-01
+17,Performance Marketing,Global,platform,Platform(s),multiselect,,"{""Google Shopping"",""Amazon Ads""}",1,Yes,2024-01-01,2024-01-01
+18,Performance Marketing,Global,campaign_type,Campaign Type,select,,"{""ROAS"",""CPA"",""Conversion""}",2,Yes,2024-01-01,2024-01-01
+19,Performance Marketing,Global,monthly_budget,Monthly Ad Budget,text,E.g. $1000,NULL,3,Yes,2024-01-01,2024-01-01
+20,Performance Marketing,Global,kpi_target,KPI Target,text,E.g. 3.0x ROAS,NULL,4,Yes,2024-01-01,2024-01-01
+27,Social Media,Global,platforms,Platform(s),multiselect,,"{""Instagram"",""TikTok"",""YouTube"",""Twitter"",""LinkedIn""}",1,Yes,2024-01-01,2024-01-01
+28,Social Media,Global,posts_per_month,Posts / Month,number,E.g. 8,NULL,2,Yes,2024-01-01,2024-01-01
+29,Social Media,Global,reels_per_month,Reels / Month,number,E.g. 4,NULL,3,Yes,2024-01-01,2024-01-01
+30,Social Media,Global,content_pillars,Content Pillars,text,E.g. Education; Entertainment,NULL,4,Yes,2024-01-01,2024-01-01
+31,Social Media,Global,scheduling,Who Schedules Posts?,select,,"{""We Do"",""You Do""}",5,Yes,2024-01-01,2024-01-01
+44,Video Production,Global,platform,Platform,multiselect,,"{""TikTok"",""Instagram"",""YouTube""}",1,Yes,2024-01-01,2024-01-01
+45,Video Production,Global,shoot_type,Shoot / Video Type,select,,"{""Product Demo"",""Testimonial"",""Commercial""}",2,Yes,2024-01-01,2024-01-01
+46,Video Production,Global,target_audience,Target Audience,text,Who is this for?,NULL,3,Yes,2024-01-01,2024-01-01
+22,Video Production,Global,location,Location,text,E.g. Studio / Onsite,NULL,4,Yes,2024-01-01,2024-01-01
+23,Video Production,Global,talent,Talent / Actors,text,Describe talent needed,NULL,5,Yes,2024-01-01,2024-01-01
+24,Video Production,Global,products_props,Products / Props,textarea,Describe what to film,NULL,6,Yes,2024-01-01,2024-01-01
+25,Video Production,Global,deliverable_format,Deliverable Format(s),multiselect,,"{""Vertical"",""Horizontal"",""Square""}",7,Yes,2024-01-01,2024-01-01
+26,Video Production,Global,script,Script,select,,"{""Provided"",""From Brief"",""Scriptwriting Service""}",8,Yes,2024-01-01,2024-01-01

@@ -1,0 +1,45 @@
+﻿
+> agency-management-platform@0.1.0 build
+> next build
+
+  Γû▓ Next.js 14.2.0
+  - Environments: .env.local
+  - Experiments (use with caution):
+    ┬╖ turbo
+
+   Creating an optimized production build ...
+ Γ£ô Compiled successfully
+   Linting and checking validity of types ...
+node.exe : Failed to compile.
+At C:\Program Files\nodejs\npm.ps1:29 char:3
++   & $NODE_EXE $NPM_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Failed to compile.:Strin 
+   g) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+./app/(dashboard)/work/contracts/page.tsx:919:11
+Type error: Type '{ id: number; title: string; status: "pending"; 
+priority: any; type: DeliverableType; due_date: string | null; 
+description: null; from_template: false; assignee_id: number | null; 
+... 4 more ...; subtask_done: number; }' is missing the following 
+properties from type 'ProdTask': assigned_at, assigned_by
+
+[0m [90m 917 |[39m       [33m?[39m [{ id[33m:[39m 
+[33mNumber[39m(newTask[33m.[39massignee_id)[33m,[39m 
+name[33m:[39m assigneeName [33m?[39m[33m?[39m [32m""[39m 
+}][0m
+[0m [90m 918 |[39m       [33m:[39m [][0m
+[0m[31m[1m>[22m[39m[90m 919 |[39m     [36mconst[39m 
+optimisticTask[33m:[39m [33mProdTask[39m [33m=[39m {[0m
+[0m [90m     |[39m           [31m[1m^[22m[39m[0m
+[0m [90m 920 |[39m       id[33m:[39m tempId[33m,[39m 
+title[33m:[39m 
+newTask[33m.[39mtitle[33m.[39mtrim()[33m,[39m[0m
+[0m [90m 921 |[39m       status[33m:[39m 
+[32m"pending"[39m[33m,[39m priority[33m:[39m 
+newTask[33m.[39mpriority [36mas[39m any[33m,[39m[0m
+[0m [90m 922 |[39m       type[33m:[39m 
+deliverable[33m.[39mtype[33m,[39m due_date[33m:[39m 
+newTask[33m.[39mdue_date [33m||[39m [36mnull[39m[33m,[39m[0m

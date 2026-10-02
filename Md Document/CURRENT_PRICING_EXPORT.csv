@@ -1,0 +1,23 @@
+Service Name,Service Key,Category,Current Price (USD),Pricing Type,Description
+Social Media Page Management,smm,Monthly Management,79,monthly,"Professional management of Facebook and Instagram pages including content scheduling, publishing, and basic community handling for consistent brand presence."
+TikTok Account Management,tiktok,Monthly Management,49,monthly,"Ongoing TikTok account handling including upload scheduling, caption support, hashtag structure, and publishing workflow."
+Ads & Boost Management,ads,Monthly Management,89,monthly,"Setup, monitoring, and optimisation of Facebook and Instagram ad campaigns. Client ad budget is paid separately."
+Monthly Performance Report,report,Monthly Management,25,add-on,"Monthly reporting summary covering reach, engagement, ad results, and practical recommendations for the next cycle."
+Content Creation,content,Creative Deliverable,45,per unit,"Creation of written social content including caption writing, message structure, and platform-ready copy for one approved content unit."
+Video Scriptwriting,scriptwriting,Creative Deliverable,25,per script,"Scriptwriting for one short marketing video including message flow, CTA direction, dialogue or presenter wording, and brand tone alignment."
+Poster & Artwork Design,poster,Creative Deliverable,25,per design,"Design of one promotional poster or branded artwork in approved visual style for social media, digital promotion, or print-ready use."
+Short-Form Video Production (≤30 Seconds),video_short,Production,45,per video,"Production and editing of short promotional videos up to 30 seconds for reels, product highlights, quick offers, and social engagement content."
+Standard Video Production (≤1 Minute),video_medium,Production,75,per video,"Professional production and editing of videos up to 1 minute for service promotion, product presentation, social ads, and branded marketing content."
+Extended Video Production (1-2 Minutes),video_long,Production,135,per video,"End-to-end branded video production for 1-2 minute campaign videos, storytelling content, service explainers, and stronger promotional communication."
+Professional Photography Session,photo,Production,55,per session,"Professional product or lifestyle photography session with basic setup, image selection, and standard retouching for social media and promotional use."
+Studio Filming Session,studio,Production,35,per session,"Indoor studio filming session with controlled background and basic lighting support for interviews, reviews, tutorials, and promotional recording."
+Content Revision,revision,Production,15,per request,"Revision of one existing content item through re-editing, caption update, simple visual refresh, or formatting correction."
+Group Sharing & Scheduling Add-On,group_share,Support Add-On,18,add-on,"Optional support task for Facebook group sharing and scheduling coordination; recommended as an add-on, not a headline service."
+,,,,,
+PACKAGE PRICING,,,,,
+Package Name,Duration,Current Price (USD),Discount %,Is Popular,Description
+Starter Package,monthly,149,15,No,Basic monthly support for very small businesses that need simple online presence and consistent posting.
+Launch Package,monthly,249,18,No,"Professional starting package for businesses that need stronger content support, visual branding, and entry-level video production."
+Growth Package,monthly,399,20,Yes,"Balanced monthly marketing package for growing businesses that need more content, multi-platform support, and stronger visibility."
+Scale Package,monthly,649,22,No,"Advanced monthly package for brands that need more content volume, ad support, and more structured marketing execution."
+Elite Package,monthly,899,24,No,"Premium monthly package for brands that need high-output content production, campaign support, and priority execution."

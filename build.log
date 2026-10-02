@@ -1,0 +1,133 @@
+
+> agency-management-platform@0.1.0 build
+> next build
+
+  ▲ Next.js 14.2.0
+  - Environments: .env.local
+  - Experiments (use with caution):
+    · turbo
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/99) ...
+   Generating static pages (24/99) 
+   Generating static pages (49/99) 
+   Generating static pages (74/99) 
+ ✓ Generating static pages (99/99)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                Size     First Load JS
+┌ ○ /                                      10.1 kB         263 kB
+├ ○ /_not-found                            879 B          88.3 kB
+├ ○ /admin                                 215 B          87.6 kB
+├ ○ /admin/audit                           10.2 kB         141 kB
+├ ○ /admin/contracts                       9.45 kB         149 kB
+├ ○ /admin/credit-catalogue                8.44 kB         139 kB
+├ ○ /admin/hr-dashboard                    388 B          87.8 kB
+├ ○ /admin/knowledge-settings              12.9 kB         121 kB
+├ ○ /admin/notifications                   18.2 kB         113 kB
+├ ○ /admin/org                             9.76 kB         105 kB
+├ ○ /admin/reminders                       13.2 kB         111 kB
+├ ○ /admin/roles                           12.8 kB         146 kB
+├ ○ /admin/services                        15.4 kB         146 kB
+├ ○ /admin/services/categories             9.29 kB         128 kB
+├ ○ /admin/services/deliverable-templates  12.2 kB         146 kB
+├ ○ /admin/services/request-fields         13.8 kB         129 kB
+├ ○ /admin/templates                       16.8 kB         147 kB
+├ ○ /admin/users                           31.1 kB         167 kB
+├ ○ /client-portal                         2.7 kB         90.1 kB
+├ ○ /client-portal/billing                 8.6 kB          120 kB
+├ ○ /client-portal/contracts               7.17 kB        97.7 kB
+├ ○ /client-portal/dashboard               6.91 kB         104 kB
+├ ○ /client-portal/projects                215 B          87.6 kB
+├ ○ /client-portal/purchase                7.97 kB        98.5 kB
+├ ○ /client-portal/reports                 10.6 kB        98.1 kB
+├ ○ /client-portal/requests                18.6 kB         134 kB
+├ ○ /client-portal/settings                5.98 kB        96.5 kB
+├ ○ /crm                                   215 B          87.6 kB
+├ ○ /crm/billing                           10.6 kB         240 kB
+├ ○ /crm/clients                           11.8 kB         152 kB
+├ ○ /crm/commission                        5.2 kB          202 kB
+├ ○ /crm/contracts                         10 kB           150 kB
+├ ○ /crm/leads                             6.74 kB         140 kB
+├ ○ /dev-ai                                215 B          87.6 kB
+├ ○ /dev-ai/ai-lab                         8.69 kB         110 kB
+├ ○ /dev-ai/projects                       10.4 kB         258 kB
+├ ƒ /dev-ai/projects/[id]                  11.8 kB         160 kB
+├ ○ /dev-ai/research                       8.74 kB         150 kB
+├ ○ /dev-ai/tasks                          10.4 kB         152 kB
+├ ○ /finance                               216 B          87.7 kB
+├ ○ /finance/categories                    5.97 kB         136 kB
+├ ○ /finance/dashboard                     5.78 kB         235 kB
+├ ○ /finance/expenses                      24.3 kB         155 kB
+├ ○ /finance/income                        10.8 kB         141 kB
+├ ○ /finance/payables                      6.78 kB         137 kB
+├ ○ /finance/payroll                       16.1 kB         146 kB
+├ ○ /finance/receivables                   4.64 kB         131 kB
+├ ○ /finance/reports                       17.4 kB         148 kB
+├ ○ /finance/reports/monthly               7.46 kB         145 kB
+├ ○ /forgot-password                       4.8 kB          107 kB
+├ ○ /insights                              341 B          87.8 kB
+├ ○ /it-support/plan                       11.6 kB         153 kB
+├ ○ /login                                 7.29 kB         117 kB
+├ ○ /people                                214 B          87.6 kB
+├ ○ /people/attendance                     8.21 kB         146 kB
+├ ○ /people/holidays                       8.83 kB         104 kB
+├ ○ /people/leave                          3.21 kB         141 kB
+├ ○ /people/reports                        8.51 kB         224 kB
+├ ƒ /people/reports/department/[name]      2.62 kB         209 kB
+├ ƒ /people/reports/employee/[id]          2.34 kB         110 kB
+├ ○ /profile                               8.64 kB         135 kB
+├ ○ /reports                               5 kB           99.3 kB
+├ ○ /reports/contract-utilization          7.36 kB         102 kB
+├ ○ /reports/daily-tasks                   7.83 kB         134 kB
+├ ○ /reports/director                      8.05 kB         103 kB
+├ ○ /reports/missing-data-alerts           7.15 kB         102 kB
+├ ○ /reports/monthly-ops                   9.18 kB         104 kB
+├ ○ /reports/monthly-staff                 8.99 kB         104 kB
+├ ○ /reports/operations                    15.5 kB         221 kB
+├ ○ /reports/weekly-staff                  9.62 kB         105 kB
+├ ○ /reports/weekly-team                   8 kB            103 kB
+├ ○ /signup                                5.52 kB         112 kB
+├ ○ /studio                                215 B          87.6 kB
+├ ○ /studio/assets                         13.4 kB         147 kB
+├ ○ /studio/calendar                       11.9 kB         142 kB
+├ ƒ /studio/callsheet/[token]              14.4 kB         102 kB
+├ ○ /studio/performance                    8.92 kB         207 kB
+├ ○ /studio/productions                    19.8 kB         150 kB
+├ ○ /studio/productions/script-lab         10.3 kB         144 kB
+├ ○ /studio/publishing                     6.8 kB          133 kB
+├ ○ /training                              5.35 kB         100 kB
+├ ○ /training/consulting                   8.73 kB         142 kB
+├ ○ /training/knowledge                    15.6 kB         146 kB
+├ ○ /training/programs                     14.7 kB         148 kB
+├ ○ /training/resources                    215 B          87.6 kB
+├ ○ /work                                  215 B          87.6 kB
+├ ○ /work/approvals                        10.7 kB         141 kB
+├ ○ /work/board                            5.3 kB          132 kB
+├ ○ /work/contracts                        35.2 kB         203 kB
+├ ƒ /work/contracts/[id]                   18.3 kB         158 kB
+├ ○ /work/contracts/inbox                  8.47 kB         162 kB
+├ ○ /work/contracts/task-board             2.38 kB         152 kB
+├ ○ /work/deliverables                     4.11 kB         150 kB
+├ ○ /work/my-deliverables                  216 B          87.7 kB
+├ ○ /work/my-tasks                         215 B          87.6 kB
+├ ○ /work/my-work                          21.1 kB         163 kB
+├ ○ /work/myday                            18.8 kB         164 kB
+├ ○ /work/projects                         12.2 kB         213 kB
+├ ○ /work/recycle-bin                      9.44 kB         107 kB
+├ ○ /work/reviews                          8.52 kB         104 kB
+├ ○ /work/strategy                         10.9 kB        98.3 kB
+└ ○ /work/tasks                            7.42 kB         134 kB
++ First Load JS shared by all              87.4 kB
+  ├ chunks/7023-6ae6dcdf0488930b.js        31.5 kB
+  ├ chunks/fd9d1056-c60e72f358ac53e9.js    53.6 kB
+  └ other shared chunks (total)            2.29 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ផ្ទាំងគ្រប់គ្រងផលិតកម្មវីដេអូ | LBC Master Template</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    
+    <!-- Chosen Palette: Modern Agency Light (Clean White, Light Gray, LBC Gold, Slate Text) -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Kantumruy Pro', sans-serif;
+            background-color: #F9FAFB;
+            color: #111827;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 180px;
+        }
+
+        .shot-card {
+            transition: all 0.2s ease-in-out;
+        }
+        .shot-card.done {
+            background-color: #F8FAF5;
+            border-color: #A7F3D0;
+            opacity: 0.8;
+        }
+
+        .scene-nav-item {
+            transition: all 0.2s ease;
+        }
+        .scene-nav-item.active {
+            background-color: #FEF3C7; 
+            border-left: 4px solid #C5A065;
+        }
+        
+        .checkbox-custom:checked {
+            background-color: #10B981;
+            border-color: #10B981;
+        }
+        
+        .checkbox-task:checked {
+            background-color: #3B82F6;
+            border-color: #3B82F6;
+        }
+
+        /* Improved Print formatting with Auto Responsive Font Sizes */
+        @media print {
+            @page { margin: 1cm; size: auto; }
+            html, body { 
+                background-color: white !important; 
+                -webkit-print-color-adjust: exact !important; 
+                print-color-adjust: exact !important;
+            }
+            
+            /* Hide elements not needed for print */
+            header, .no-print, #progress-card, #scene-selector-card { display: none !important; }
+            
+            /* Reset Layout for Print */
+            main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+            .grid { display: block !important; }
+            aside, .lg\:col-span-8 { width: 100% !important; max-width: 100% !important; display: block !important; margin: 0 !important; }
+            
+            /* Stats row clean layout */
+            #print-header-stats { display: flex !important; justify-content: space-between; border-bottom: 2px solid #111827; padding-bottom: 0.8rem; margin-bottom: 1.5rem !important; }
+            #print-header-stats > div { border: 1px solid #e5e7eb !important; box-shadow: none !important; padding: 0.5rem !important; width: 32%; }
+            
+            /* Tasks & Props Side-by-Side in Print */
+            aside { display: flex !important; flex-wrap: wrap; gap: 2%; margin-bottom: 1.5rem !important; }
+            aside > div { flex: 0 0 49%; border: 1px solid #d1d5db !important; box-shadow: none !important; page-break-inside: avoid; margin-bottom: 0 !important; }
+            
+            /* Optimize Shots for A4 */
+            .shot-card { border: 1px solid #9ca3af !important; box-shadow: none !important; break-inside: avoid; page-break-inside: avoid; margin-bottom: 1rem !important; }
+            .sticky { position: static !important; }
+            #shots-container { max-height: none !important; overflow: visible !important; background: transparent !important; padding: 0 !important; }
+            
+            .scene-print-header { margin-top: 1.5rem !important; border-bottom: 2px solid #C5A065 !important; padding-bottom: 0.3rem; break-after: avoid; page-break-after: avoid; }
+            .bg-yellow-50\/50 { background-color: transparent !important; border: 1px solid #d1d5db !important; }
+
+            /* AUTO RESPONSIVE FONT SIZES FOR PRINT */
+            /* Tailwind classes mapped to specific Point (pt) sizes for perfect paper fit */
+            .text-3xl { font-size: 18pt !important; }
+            .text-2xl { font-size: 16pt !important; }
+            .text-xl { font-size: 14pt !important; }
+            .text-lg { font-size: 12pt !important; line-height: 1.4 !important; }
+            .text-base { font-size: 11pt !important; line-height: 1.4 !important; }
+            .text-sm { font-size: 10pt !important; line-height: 1.3 !important; }
+            .text-xs { font-size: 9pt !important; }
+            .text-\[10px\] { font-size: 8pt !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header / Project Switcher -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="bg-[#C5A065] text-white font-bold px-3 py-1.5 rounded-md text-sm shadow-sm">
+                    LBC PROD
+                </div>
+                <!-- Master Template Project Selector -->
+                <div class="flex flex-col">
+                    <label for="projectSelector" class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">ជ្រើសរើសគម្រោង (Select Project)</label>
+                    <select id="projectSelector" class="font-bold text-gray-900 border-none bg-transparent focus:ring-0 cursor-pointer p-0 text-lg outline-none" onchange="switchProject(this.value)">
+                        <option value="222">#222 សេវាប្រកាសពន្ធលើស្លាកយីហោ</option>
+                        <option value="220">#220 សេវាប្រកាសពន្ធប្រចាំឆ្នាំ</option>
+                        <option value="223">#223 សេវាទាំងបីនឹងផុតកំណត់</option>
+                        <option value="239">#239 បន្តោងសឹង្ហសេរីថ្មី</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="hidden md:flex items-center gap-2 text-sm bg-green-50 px-3 py-1 rounded-full border border-green-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-green-700 font-medium">ON SET (Shooting Mode)</span>
+                </div>
+                <button onclick="window.print()" class="text-gray-600 hover:text-gray-900 hover:bg-gray-100 p-2 rounded-full transition" title="បោះពុម្ពស្គ្រីប">
+                    <span class="text-xl">🖨️</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Dynamic Top Stats Row -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" id="print-header-stats">
+            <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm flex items-center gap-4">
+                <div class="bg-blue-50 text-blue-600 p-3 rounded-lg text-xl flex-shrink-0 no-print">👤</div>
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase">តួអង្គសម្ដែង</p>
+                    <p class="font-bold text-gray-900 line-clamp-1" id="stat-cast">លោក ឧត្តម</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm flex items-center gap-4">
+                <div class="bg-purple-50 text-purple-600 p-3 rounded-lg text-xl flex-shrink-0 no-print">📍</div>
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase">ទីតាំងថត</p>
+                    <p class="font-bold text-gray-900 line-clamp-1" id="stat-location">ការិយាល័យ LBC</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm flex items-center gap-4">
+                <div class="bg-amber-50 text-amber-600 p-3 rounded-lg text-xl flex-shrink-0 no-print">👔</div>
+                <div>
+                    <p class="text-xs text-gray-500 font-medium uppercase">ឯកសណ្ឋាន</p>
+                    <p class="font-bold text-gray-900 line-clamp-1" id="stat-outfit">ឈុតអាវធំ</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Navigation & Trackers (1/3 width) - Removed 'no-print' to allow Tasks/Props to print -->
+            <aside class="lg:col-span-4 space-y-6">
+                
+                <!-- Progress Chart (Hidden on print) -->
+                <div id="progress-card" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="bg-gray-50 px-5 py-3 border-b border-gray-200">
+                        <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider">ដំណើរការថត (Progress)</h2>
+                    </div>
+                    <div class="p-5 flex items-center justify-center">
+                        <div class="chart-container">
+                            <canvas id="progressChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="px-5 pb-5 text-center">
+                        <p class="text-sm text-gray-500"><span id="completedCount" class="font-bold text-gray-900">0</span> ក្នុងចំណោម <span id="totalCount" class="font-bold text-gray-900">0</span> ប្លង់បានថតរួច</p>
+                    </div>
+                </div>
+
+                <!-- Scene Selector (Hidden on print) -->
+                <div id="scene-selector-card" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="bg-gray-50 px-5 py-3 border-b border-gray-200 flex justify-between items-center">
+                        <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider">បញ្ជីឈុត (Scenes)</h2>
+                    </div>
+                    <div class="flex flex-col" id="scene-nav">
+                        <!-- Navigation items injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Task Checklist (Visible on print) -->
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="bg-gray-50 px-5 py-3 border-b border-gray-200 flex justify-between items-center">
+                        <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider">ការងារត្រូវធ្វើ (Tasks)</h2>
+                        <span class="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-bold">ON SET</span>
+                    </div>
+                    <div class="p-3 space-y-1" id="task-list">
+                        <!-- Task items injected by JS -->
+                    </div>
+                    <!-- Add custom task -->
+                    <div class="p-3 border-t border-gray-100 bg-gray-50 flex gap-2 no-print">
+                        <input type="text" id="newTaskInput" placeholder="បន្ថែមការងារថ្មី..." class="flex-grow text-sm border-gray-300 rounded-md focus:ring-[#C5A065] focus:border-[#C5A065] px-2 py-1 outline-none border">
+                        <button onclick="addTask()" class="bg-gray-800 text-white text-xs px-3 py-1 rounded-md hover:bg-gray-700">បន្ថែម</button>
+                    </div>
+                </div>
+
+                <!-- Prop Checklist (Visible on print) -->
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div class="bg-gray-50 px-5 py-3 border-b border-gray-200 flex justify-between items-center">
+                        <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wider">សម្ភារៈចាំបាច់ (Props)</h2>
+                        <span class="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full font-bold">ITEMS</span>
+                    </div>
+                    <div class="p-3 space-y-1" id="prop-list">
+                        <!-- Prop items injected by JS -->
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Column: Active Scene Detail (2/3 width) -->
+            <div class="lg:col-span-8">
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden sticky top-20">
+                    <!-- Scene Header -->
+                    <div class="bg-gray-50 px-6 py-5 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" id="scene-header">
+                        <!-- Filled by JS -->
+                    </div>
+
+                    <!-- Scene Notes (Director's Note) -->
+                    <div class="px-6 py-3 bg-yellow-50 border-b border-yellow-100 flex gap-4 items-start hidden" id="director-notes-container">
+                        <span class="text-xl">✍️</span>
+                        <textarea id="director-note" class="w-full bg-transparent border-none focus:ring-0 resize-none text-sm text-gray-700 placeholder-yellow-700/50 outline-none" rows="2" placeholder="កំណត់សម្គាល់ពីអ្នកដឹកនាំរឿង (Director's Note)..." oninput="saveNote()"></textarea>
+                    </div>
+
+                    <!-- Shots Container -->
+                    <div class="p-6 space-y-6 bg-gray-50/50 max-h-[700px] overflow-y-auto" id="shots-container">
+                        <!-- Shots injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- MASTER DATA STRUCTURE ---
+        const projectsData = {
+            "222": {
+                id: "222",
+                title: "សេវាប្រកាសពន្ធលើស្លាកយីហោ",
+                cast: "លោក ឧត្តម",
+                location: "ការិយាល័យ LBC",
+                outfit: "ឈុតអាវធំ (Officer)",
+                props: [
+                    { text: "វិក្កយបត្របង់ពន្ធប្រចាំឆ្នាំ", checked: false },
+                    { text: "វិក្កយបត្រ/បង្កាន់ដៃបង់ពន្ធស្លាកយីហោ", checked: false },
+                    { text: "កាសូ (Calculator)", checked: false },
+                    { text: "Tablet / Computer", checked: false },
+                    { text: "ម៉ែត្រវាស់ (Measuring Tape)", checked: false },
+                    { text: "ប្រតិទិន", checked: false }
+                ],
+                scenes: [
+                    {
+                        id: 'hook', title: "ឈុតបើកឆាក (Hook)", icon: "🎬", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot (Green Screen)", action: "កំពុងវាស់ម៉ែត្រផ្ទាំង Banner នៅលើអាគារមួយ", script: "Banner នេះខ្ពស់ដល់ហើយ កម្ពស់ និងបណ្ដោយក៏ធំៗទៀត", done: false },
+                            { id: 2, type: "Wide shot", action: "តួអង្គចុះមកវិញហើយយកទូរស័ព្ទឆាតប្រាប់ភ្ញៀវ", script: "បង!ផ្ទាំង Banner បងខ្ញុំវាស់រួចរាល់ហើយ បណ្ដោយ ១០ម៉ែត្រ និងទទឹង ២០ម៉ែត្រ។", done: false },
+                            { id: 3, type: "Medium Close up", action: "ប្រាប់ពីហេតុផលដែលត្រូវវាស់ Banner", script: "បងប្អូនប្រាកដជាឆ្ងល់ហើយថា តើខ្ញុំវាស់ខ្នាតផ្ទាំងផ្សព្វផ្សាយនេះដើម្បីអ្វី? គោលបំណងរបស់យើងគឺដើម្បីយកខ្នាតទៅគណនា ក្នុងការបង់ពន្ធលើផ្ទះផ្សព្វផ្សាយ។", done: false },
+                            { id: 4, type: "Medium Close up", action: "ប្រាប់ពីហេតុផលដែលត្រូវវាស់ Banner (Take 2)", script: "បងប្អូនប្រាកដជាឆ្ងល់ហើយថា តើខ្ញុំវាស់ខ្នាតផ្ទាំងផ្សព្វផ្សាយនេះដើម្បីអ្វី? គោលបំណងរបស់យើងគឺដើម្បីយកខ្នាតទៅគណនា ក្នុងការបង់ពន្ធលើផ្ទះផ្សព្វផ្សាយ។", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene1', title: "និយមន័យ និងកាលបរិច្ឆេទ", icon: "📚", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "ឈរកាន់ម៉ែត្រ និងបង្កាន់ដៃបង់ពន្ធស្លាកយីហោ", script: "តើពន្ធលើស្លាកយីហោជាអ្វី? ហើយគេត្រូវបង់ពីខែណា ដល់ខែណា?", done: false },
+                            { id: 2, type: "Wide shot", action: "ឈរនិយាយនៅការិយាល័យ LBC Tax Department", script: "ពន្ធតែមប្រិ៍ ឬពន្ធលើស្លាកយីហោ ឬពន្ធលើផ្ទាំងផ្សព្វផ្សាយ សំដៅដល់...", done: false },
+                            { id: 3, type: "Animation / Voice Over", action: "បង្ហាញរូបភាពស្លាកប្រភេទផ្សេងៗ (ក្រដាស, ក្រណាត់, ស្លាកអាជីវកម្ម)", script: "ប័ណ្ណស្លាក ឬផ្ទាំង ដែលមានអក្សរ គំនូស និងរូបភាព ក្នុងគោលបំណងផ្សាយពាណិជ្ជកម្ម ពីផលិតផល សេវាកម្ម... រួមមាន៖ ១-ក្រដាស ២-ក្រណាត់ ៣-ស្លាកអាជីវកម្ម ៤-ផ្ទាំងរូបភាព។", done: false },
+                            { id: 4, type: "Wide shot", action: "អង្គុយលើតុ មានកាសូ ប្រតិទិន", script: "ហើយប្រភេទពន្ធនេះត្រូវធ្វើឡើងចាប់ពីថ្ងៃទី០១ ខែមករា ដល់ថ្ងៃទី៣១ ខែមីនា ជារៀងរាល់ឆ្នាំ។", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene3', title: "សេវាកម្ម LBC & CTA", icon: "🤝", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "តួអង្គដើរទៅប្រាប់ក្រុមការងារ", script: "ចាំជួយរៀបចំឯកសារបង់ពន្ធស្លាកយីហោឱ្យក្រុមហ៊ុននេះមួយផង។ ខ្នាតផ្ទាំងផ្សព្វផ្សាយគាត់បង់ពន្ធបូកថ្លៃសេវាកម្មទៀត អស់ត្រឹមតែ 50$ទេ។", done: false },
+                            { id: 2, type: "Close up -> Wide shot", action: "តួអង្គដើរនិយាយមករកកាមេរ៉ា", script: "Leopard Business Consultancy ផ្តល់ការប្រឹក្សាយោបល់ដោយឥតគិតថ្លៃ សម្រាប់ព័ត៌មានលម្អិត លោកអ្នកអាចទំនាក់ទំនងបានតាមរយៈ Description នៃវីដេអូនេះ។ Follow for Next!", done: false }
+                        ]
+                    }
+                ]
+            },
+            "220": {
+                id: "220",
+                title: "សេវាប្រកាសពន្ធប្រចាំឆ្នាំ",
+                cast: "កញ្ញា ស៊ីនៀត",
+                location: "ការិយាល័យ LBC",
+                outfit: "ឈុតអាវធំ (Officer)",
+                props: [
+                    { text: "ពន្ធប៉ាតង់", checked: false },
+                    { text: "វិក្កយបត្របង់ពន្ធប្រចាំឆ្នាំ", checked: false },
+                    { text: "វិក្កយបត្របង់ពន្ធស្លាកយីហោ", checked: false },
+                    { text: "កាសូ (Calculator)", checked: false },
+                    { text: "Tablet / Laptop", checked: false },
+                    { text: "ម៉ែត្រវាស់", checked: false }
+                ],
+                scenes: [
+                    {
+                        id: 'hook', title: "ឈុតបើកឆាក (Hook)", icon: "🎬", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "អង្គុយនៅតុធ្វើការជាមួយក្រុមការងារ", script: "តើពន្ធប្រចាំឆ្នាំត្រូវប្រកាសពីខែណាដល់ខែណា?", done: false },
+                            { id: 2, type: "Wide shot", action: "ក្រោកចេញពីកៅអីរួចនិយាយ", script: "ហើយប្រភេទពន្ធទាំងអស់នោះរួមមានអ្វីខ្លះ?", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene1', title: "ប្រភេទពន្ធប្រចាំឆ្នាំ", icon: "📚", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "ដើរតិចៗហើយនិយាយនៅការិយាល័យ LBC", script: "ពន្ធប្រចាំឆ្នាំគឺជាប្រភេទពន្ធដែលធ្វើឡើងរៀងរាល់ឆ្នាំ ចាប់ពី ថ្ងៃទី១ មករា ដល់ ៣១ មីនា នៃឆ្នាំនីមួយៗ។", done: false },
+                            { id: 2, type: "Wide shot", action: "ឈរនិយាយនៅការិយាល័យ", script: "ដែលប្រភេទពន្ធប្រចាំឆ្នាំទាំងនេះរួមមាន...", done: false },
+                            { id: 3, type: "Animation / ប្លង់ជួស", action: "Motion Graphic", script: "១-ពន្ធលើប្រាក់ចំណេញ ២-ពន្ធប៉ាតង់ ៣-ពន្ធលើស្លាកយីហោ", done: false },
+                            { id: 4, type: "Wide shot", action: "ឈរក្បែរទូមានក្រូណូ", script: "ប្រភេទពន្ធទាំង៣ខាងលើនេះ គឺសំដៅលើកាតព្វកិច្ចទៅអគ្គនាយកដ្ឋានពន្ធដារតែប៉ុណ្ណោះ!", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene2', title: "សេវាកម្ម & ការបញ្ចប់", icon: "🤝", note: "",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "អង្គុយរួមតុជាមួយក្រុមការងាររួចនិយាយ", script: "សម្រាប់កាតព្វកិច្ចផ្សេងទៀត Leopard Business Consultancy នឹងផ្តល់ជូននូវការប្រឹក្សាយោបល់ដោយឥតគិតថ្លៃ។", done: false },
+                            { id: 2, type: "Close up -> Wide", action: "អង្គុយរួមតុជាមួយក្រុមការងាររួចនិយាយ", script: "សម្រាប់ព័ត៌មានលម្អិត លោកអ្នកអាចទំនាក់ទំនងបានតាមរយៈ Description នៃវីដេអូនេះ។ Follow for Next!", done: false }
+                        ]
+                    }
+                ]
+            },
+            "223": {
+                id: "223",
+                title: "សេវាទាំង៣ជិតផុតកំណត់",
+                cast: "ស៊ីនៀត, ឧត្តម, បញ្ញា",
+                location: "ការិយាល័យ LBC",
+                outfit: "ឈុតអាវធំ",
+                props: [
+                    { text: "ពន្ធប៉ាតង់", checked: false },
+                    { text: "វិក្កយបត្របង់ពន្ធប្រចាំឆ្នាំ", checked: false },
+                    { text: "វិក្កយបត្របង់ពន្ធស្លាកយីហោ", checked: false },
+                    { text: "កាសូ និង Tablet", checked: false },
+                    { text: "ម៉ែត្រវាស់", checked: false }
+                ],
+                scenes: [
+                    {
+                        id: 'hook', title: "ឈុតបើកឆាក (៣នាក់)", icon: "👥", note: "តួអង្គ៣អ្នកឈរនិយាយ នៅ៣ទីតាំងផ្សេងគ្នា",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "(ស៊ីនៀត) កាន់វិក្កយបត្របង់ពន្ធប្រចាំឆ្នាំ Tablet និងកាសូ", script: "ការប្រកាសពន្ធប្រចាំឆ្នាំ...", done: false },
+                            { id: 2, type: "Wide shot", action: "(ឧត្តម) កាន់ពន្ធប៉ាតង់", script: "ការបង់ពន្ធប៉ាតង់...", done: false },
+                            { id: 3, type: "Wide shot", action: "(បញ្ញា) កាន់ម៉ែត្រកំពុងវាស់ស្លាកយីហោ និងកាន់បង្កាន់ដៃ", script: "និងការបង់ពន្ធលើស្លាកយីហោ!", done: false },
+                            { id: 4, type: "Wide shot", action: "(រួមគ្នា) ឈររួមគ្នាទាំង៣នាក់", script: "នឹងផុតកំណត់ការបង់ពន្ធ នៅថ្ងៃទី ៣០ ខែមីនា ខាងមុខនេះហើយ។", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene1', title: "ព័ត៌មានលម្អិត", icon: "📢", note: "ឈរនិយាយនៅក្នុងការិយាល័យ",
+                        shots: [
+                            { id: 1, type: "Wide shot", action: "ឈរនិយាយនៅការិយាល័យ LBC", script: "រួសរាន់ឡើងម្ចាស់អាជីវកម្មទាំងអស់ ដែលមានកាតព្វកិច្ចប្រកាសពន្ធប្រចាំឆ្នាំរួមមាន៖ ពន្ធប្រចាំឆ្នាំ ពន្ធប៉ាតង់ ពន្ធលើស្លាកយីហោ។", done: false },
+                            { id: 2, type: "Wide shot", action: "ឈរនិយាយបន្ត", script: "កាតព្វកិច្ចការប្រកាសពន្ធទាំង៣នេះ នឹងផុតកំណត់នៅថ្ងៃទី៣០ ខែមីនា ឆ្នាំ២០២៦ ខាងមុខនេះ។", done: false },
+                            { id: 3, type: "Close up -> Wide", action: "ឈរជុំគ្នា៣នាក់ បញ្ញាឈរមុខគេរួចនិយាយ", script: "Leopard Business Consultancy ផ្តល់ការប្រឹក្សាយោបល់ដោយឥតគិតថ្លៃ សម្រាប់ព័ត៌មានលម្អិត លោកអ្នកអាចទំនាក់ទំនងបានតាមរយៈ Description។", done: false },
+                            { id: 4, type: "Wide High Angle", action: "តួទាំង៣នាក់ ឈរងើយមើលទៅ Camera រួចអោនដៃលា", script: "Follow for Next!", done: false }
+                        ]
+                    }
+                ]
+            },
+            "239": {
+                id: "239",
+                title: "បន្តោងសឹង្ហសេរីថ្មី",
+                cast: "លីដា",
+                location: "តុបង្ហាញផលិតផល",
+                outfit: "សមរម្យ (Casual/Neat)",
+                props: [
+                    { text: "បន្តោងសឹង្ហសេរីថ្មី", checked: false },
+                    { text: "អនុក្រឹត្យទំព័រ ៤៧/៦០", checked: false },
+                    { text: "បន្ទាត់វាស់ប្រវែង", checked: false }
+                ],
+                scenes: [
+                    {
+                        id: 'scene1', title: "Hook & Quality Standards", icon: "⭐", note: "",
+                        shots: [
+                            { id: 1, type: "Medium Long shot", action: "តួអង្គកាន់បន្តោងរូបសឹង ក្បែរខ្លួនមានអីវ៉ាន់សឹង្ហជាច្រើននៅលើតុ", script: "បន្តោងសឹង្ហ សេរីថ្មី ! បន្តោងនេះដែរហាងយើងខ្ញុំផលិតឡើង យោងតាម...", done: false },
+                            { id: 2, type: "Voice Over", action: "បង្ហាញអនុក្រឹត្យ ទំព័រ ៤៧/៦០", script: "យោងតាម ឧបសម្ព័ន្ធទី១២ នៃអនុក្រឹត្យលេខ ១៧៧ អនក្រ បក ចុះថ្ងៃទី ២៩ កញ្ញា ២០២៥ ស្តីពីឯកសណ្ឋាន សញ្ញាសម្គាល់ និងទង់នគរបាលជាតិកម្ពុជា។", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene2', title: "Product Detail", icon: "🔍", note: "",
+                        shots: [
+                            { id: 1, type: "Medium Long shot", action: "តួអង្គកាន់បន្តោងសឹង រួចនិយាយ", script: "បងៗអតិថិជនមិនបាច់ភ័យ អីវ៉ាន់ប្អូនផលិតត្រឹមត្រូវតាមអនុក្រឹត្យរបស់ក្រសួង!", done: false },
+                            { id: 2, type: "Close up (VO)", action: "បង្ហាញអំពី បន្តោង កាតដាក់បន្ទាត់វាស់ប្រវែងទំហំ រូបសឹង្ហពណ៌មាស...", script: "មានប្រវែង 10cm ទំហំរូប 4.9cm ឃើញសញ្ញាកងចក្រច្បាស់ៗ រូបសឹង្ហផុសស្អាត មិនងាយខូចច្រេះហើរពណ៌ឡើយ ស័ក្តិសមបំផុតជាមួយការប្រើប្រាស់ប្រចាំថ្ងៃ។", done: false }
+                        ]
+                    },
+                    {
+                        id: 'scene3', title: "Pricing & CTA", icon: "💰", note: "",
+                        shots: [
+                            { id: 1, type: "Medium Close up", action: "ប្តូរ angle បង្វិលកៅអី ហើយនិយាយ", script: "ឃើញតែចឹងតែតម្លៃធូរថ្លៃសមរម្យខ្លាំងមែនទែនបងៗ ១ខ្សែ ត្រឹមតែ 18,000រៀល ឬ 4.5$ ប៉ុណ្ណោះ។", done: false },
+                            { id: 2, type: "Medium long shot", action: "កាន់បន្តោងសឹង្ហដាក់លើតុជាច្រើន", script: "បងៗត្រូវការចង់បានអាចទាក់ទងបានតាម Facebook page និង Telegram លើវីដេអូ។ សូមអរគុណ!", done: false }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        // Tasks are generally shared across production
+        const tasks = [
+            { text: "រៀបចំភ្លើង និង Background", checked: false },
+            { text: "តេស្តសំឡេងកាមេរ៉ា និងម៉ៃក្រូហ្វូន", checked: false },
+            { text: "ត្រួតពិនិត្យឯកសណ្ឋាន និងការតុបតែងមុខតួអង្គ", checked: false },
+            { text: "ចម្លងទិន្នន័យវីដេអូទុក (Backup Footage)", checked: false }
+        ];
+
+        let currentProjectKey = "222";
+        let currentSceneIndex = 0; // can be number or 'all'
+        let progressChartInstance = null;
+
+        // --- CORE FUNCTIONS ---
+        function switchProject(projectKey) {
+            currentProjectKey = projectKey;
+            currentSceneIndex = 'all'; 
+            
+            const project = projectsData[currentProjectKey];
+            
+            document.getElementById('stat-cast').textContent = project.cast;
+            document.getElementById('stat-location').textContent = project.location;
+            document.getElementById('stat-outfit').textContent = project.outfit;
+            
+            renderPropChecklist();
+            renderSceneNav();
+            renderSceneContent();
+            updateProgressChart();
+        }
+
+        // --- RENDER FUNCTIONS ---
+        function renderPropChecklist() {
+            const project = projectsData[currentProjectKey];
+            const container = document.getElementById('prop-list');
+            container.innerHTML = project.props.map((prop, index) => `
+                <label class="flex items-center gap-3 p-3 rounded-md cursor-pointer hover:bg-gray-100 transition border border-transparent hover:border-gray-200">
+                    <input type="checkbox" class="w-4 h-4 text-[#C5A065] rounded border-gray-300 focus:ring-[#C5A065] checkbox-custom" 
+                           ${prop.checked ? 'checked' : ''} 
+                           onchange="projectsData['${currentProjectKey}'].props[${index}].checked = this.checked; renderPropChecklist()">
+                    <span class="text-sm text-gray-700 ${prop.checked ? 'line-through text-gray-400' : ''}">${prop.text}</span>
+                </label>
+            `).join('');
+        }
+
+        function renderTaskList() {
+            const container = document.getElementById('task-list');
+            container.innerHTML = tasks.map((task, index) => `
+                <label class="flex items-center gap-3 p-3 rounded-md cursor-pointer hover:bg-gray-100 transition border border-transparent hover:border-gray-200">
+                    <input type="checkbox" class="w-4 h-4 text-blue-500 rounded border-gray-300 focus:ring-blue-500 checkbox-task" 
+                           ${task.checked ? 'checked' : ''} 
+                           onchange="tasks[${index}].checked = this.checked; renderTaskList()">
+                    <span class="text-sm text-gray-700 ${task.checked ? 'line-through text-gray-400' : ''}">${task.text}</span>
+                </label>
+            `).join('');
+        }
+
+        function addTask() {
+            const input = document.getElementById('newTaskInput');
+            const val = input.value.trim();
+            if(val) {
+                tasks.push({ text: val, checked: false });
+                input.value = '';
+                renderTaskList();
+            }
+        }
+
+        function renderSceneNav() {
+            const project = projectsData[currentProjectKey];
+            const container = document.getElementById('scene-nav');
+            
+            let navHtml = project.scenes.map((scene, index) => {
+                const totalShots = scene.shots.length;
+                const completedShots = scene.shots.filter(s => s.done).length;
+                const isActive = index === currentSceneIndex;
+                
+                return `
+                    <button onclick="switchScene(${index})" 
+                            class="scene-nav-item w-full text-left px-5 py-4 border-b border-gray-100 flex items-center justify-between ${isActive ? 'active' : 'hover:bg-gray-50'}">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xl">${scene.icon}</span>
+                            <span class="font-semibold ${isActive ? 'text-gray-900' : 'text-gray-600'} line-clamp-1">${scene.title}</span>
+                        </div>
+                        <span class="text-xs font-medium px-2 py-1 rounded-full ${completedShots === totalShots ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}">
+                            ${completedShots}/${totalShots}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            const isAllActive = currentSceneIndex === 'all';
+            navHtml += `
+                <button onclick="switchScene('all')" 
+                        class="scene-nav-item w-full text-center px-5 py-4 flex items-center justify-center gap-2 ${isAllActive ? 'bg-[#FEF3C7] text-[#C5A065]' : 'hover:bg-gray-50 text-blue-600'} font-bold border-t-2 border-dashed border-gray-200 transition-colors">
+                    <span class="text-xl">📄</span> បង្ហាញឈុតទាំងអស់ (View All)
+                </button>
+            `;
+            
+            container.innerHTML = navHtml;
+        }
+
+        function switchScene(index) {
+            currentSceneIndex = index;
+            renderSceneNav(); 
+            renderSceneContent();
+        }
+
+        function saveNote(sceneIdx = currentSceneIndex) {
+            const val = document.getElementById('director-note').value;
+            projectsData[currentProjectKey].scenes[sceneIdx].note = val;
+        }
+
+        function renderShotCard(shot, sceneIdx, shotIndex) {
+            return `
+                <div class="shot-card bg-white border ${shot.done ? 'border-green-300 bg-green-50' : 'border-gray-200'} rounded-lg shadow-sm overflow-hidden">
+                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-100 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">Shot ${shot.id}</span>
+                            <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">${shot.type}</span>
+                        </div>
+                        <button onclick="toggleShotStatus(${sceneIdx}, ${shotIndex})" 
+                                class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full transition-colors border ${shot.done ? 'bg-green-100 text-green-700 border-green-200 hover:bg-green-200' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-100'} no-print">
+                            <span>${shot.done ? '✅ ថតរួច' : '⭕ មិនទាន់ថត'}</span>
+                        </button>
+                    </div>
+                    
+                    <div class="p-4 flex flex-col md:flex-row gap-4">
+                        <div class="md:w-1/3 space-y-2">
+                            <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">រូបភាព / សកម្មភាព (Action)</h4>
+                            <p class="text-sm text-gray-700 leading-relaxed">${shot.action}</p>
+                        </div>
+                        <div class="hidden md:block w-px bg-gray-100"></div>
+                        <div class="md:w-2/3 space-y-2">
+                            <h4 class="text-[10px] font-bold text-[#C5A065] uppercase tracking-widest">អត្ថបទនិយាយ (Dialogue)</h4>
+                            <div class="bg-yellow-50/50 p-3 rounded border border-yellow-100">
+                                <p class="text-base text-gray-900 font-medium leading-relaxed">"${shot.script}"</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSceneContent() {
+            const project = projectsData[currentProjectKey];
+            const container = document.getElementById('shots-container');
+            const header = document.getElementById('scene-header');
+            const noteContainer = document.getElementById('director-notes-container');
+
+            if (currentSceneIndex === 'all') {
+                header.innerHTML = `
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                            <span>📄</span> ស្គ្រីបទាំងស្រុង (Full Script View)
+                        </h2>
+                        <div class="text-sm text-gray-500 font-medium mt-1">
+                            គម្រោង៖ ${project.title}
+                        </div>
+                    </div>
+                `;
+                noteContainer.classList.add('hidden'); 
+
+                let allHtml = '';
+                project.scenes.forEach((scene, sIdx) => {
+                    allHtml += `
+                        <div class="scene-print-header mb-4 mt-8 first:mt-0">
+                            <h3 class="text-lg font-bold text-[#C5A065] flex items-center gap-2 border-b border-gray-200 pb-2">
+                                <span>${scene.icon}</span> ${scene.title}
+                            </h3>
+                            ${scene.note ? `<p class="text-sm text-gray-600 mt-2 italic bg-yellow-50 p-2 rounded no-print">✍️ Note: ${scene.note}</p>` : ''}
+                        </div>
+                    `;
+                    allHtml += scene.shots.map((shot, shotIndex) => renderShotCard(shot, sIdx, shotIndex)).join('');
+                });
+                container.innerHTML = allHtml;
+
+            } else {
+                const scene = project.scenes[currentSceneIndex];
+                
+                header.innerHTML = `
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                            <span>${scene.icon}</span> ${scene.title}
+                        </h2>
+                        <div class="text-sm text-gray-500 font-medium mt-1">
+                            សរុបមាន ${scene.shots.length} ប្លង់ (Shots) សម្រាប់ឈុតនេះ
+                        </div>
+                    </div>
+                `;
+
+                noteContainer.classList.remove('hidden');
+                document.getElementById('director-note').value = scene.note || "";
+
+                container.innerHTML = scene.shots.map((shot, shotIndex) => renderShotCard(shot, currentSceneIndex, shotIndex)).join('');
+            }
+        }
+
+        function toggleShotStatus(sceneIdx, shotIndex) {
+            const project = projectsData[currentProjectKey];
+            const shot = project.scenes[sceneIdx].shots[shotIndex];
+            shot.done = !shot.done;
+            
+            renderSceneContent();
+            renderSceneNav();
+            updateProgressChart();
+        }
+
+        function updateProgressChart() {
+            const project = projectsData[currentProjectKey];
+            let total = 0;
+            let done = 0;
+            
+            project.scenes.forEach(scene => {
+                total += scene.shots.length;
+                done += scene.shots.filter(s => s.done).length;
+            });
+
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('completedCount').textContent = done;
+
+            const percentage = total === 0 ? 0 : Math.round((done / total) * 100);
+
+            if (!progressChartInstance) {
+                const ctx = document.getElementById('progressChart').getContext('2d');
+                progressChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['ថតរួចរាល់', 'មិនទាន់ថត'],
+                        datasets: [{
+                            data: [done, total - done],
+                            backgroundColor: ['#10B981', '#E5E7EB'],
+                            borderWidth: 0,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    },
+                    plugins: [{
+                        id: 'textCenter',
+                        beforeDraw: function(chart) {
+                            var width = chart.width,
+                                height = chart.height,
+                                ctx = chart.ctx;
+
+                            ctx.restore();
+                            var fontSize = (height / 80).toFixed(2);
+                            ctx.font = "bold " + fontSize + "em sans-serif";
+                            ctx.textBaseline = "middle";
+                            ctx.fillStyle = "#111827";
+
+                            var text = percentage + "%",
+                                textX = Math.round((width - ctx.measureText(text).width) / 2),
+                                textY = height / 2;
+
+                            ctx.fillText(text, textX, textY);
+                            ctx.save();
+                        }
+                    }]
+                });
+            } else {
+                progressChartInstance.data.datasets[0].data = [done, total - done];
+                progressChartInstance.update();
+            }
+        }
+
+        document.getElementById('newTaskInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') addTask();
+        });
+
+        // --- Init ---
+        window.onload = () => {
+            renderTaskList();
+            switchProject("222"); 
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request Fields Export</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 28px;
+        }
+        .header p {
+            margin: 5px 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .summary-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .summary-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .category-section {
+            margin-bottom: 30px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .category-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .category-header.content-creation { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .category-header.design-production { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .category-header.digital-marketing { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .category-header.performance-marketing { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .category-header.social-media { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .category-header.video-production { background: linear-gradient(135deg, #30cfd0 0%, #330867 100%); }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e0e0e0;
+            font-size: 13px;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+        }
+        tr:hover {
+            background: #f9f9f9;
+        }
+        .field-key {
+            font-family: 'Courier New', monospace;
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #d63384;
+            font-weight: 500;
+        }
+        .field-type {
+            display: inline-block;
+            background: #e7f3ff;
+            color: #0066cc;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .field-type.multiselect { background: #e8f5e9; color: #2e7d32; }
+        .field-type.select { background: #f3e5f5; color: #6a1b9a; }
+        .field-type.text { background: #fff3e0; color: #e65100; }
+        .field-type.textarea { background: #fce4ec; color: #c2185b; }
+        .field-type.number { background: #e0f2f1; color: #00695c; }
+        
+        .status {
+            color: #4caf50;
+            font-weight: 600;
+        }
+        .status.inactive {
+            color: #f44336;
+        }
+        
+        .footer {
+            margin-top: 40px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        @media print {
+            body { background: white; }
+            .summary { margin-bottom: 20px; }
+            .category-section { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📋 Request Fields Export</h1>
+        <p><strong>Total Fields:</strong> 34 | <strong>Status:</strong> All Active | <strong>Export Date:</strong> March 27, 2026</p>
+    </div>
+
+    <div class="summary">
+        <div class="summary-card">
+            <h3>Total Fields</h3>
+            <div class="value">34</div>
+        </div>
+        <div class="summary-card">
+            <h3>Categories</h3>
+            <div class="value">6</div>
+        </div>
+        <div class="summary-card">
+            <h3>Active Status</h3>
+            <div class="value">100%</div>
+        </div>
+        <div class="summary-card">
+            <h3>Field Types</h3>
+            <div class="value">6</div>
+        </div>
+    </div>
+
+    <!-- Content Creation -->
+    <div class="category-section">
+        <div class="category-header content-creation">📝 Content Creation (6 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>1</td>
+                    <td><span class="field-key">platform</span></td>
+                    <td>Platform(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>41</td>
+                    <td><span class="field-key">content_type</span></td>
+                    <td>Content Type</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>3</td>
+                    <td><span class="field-key">pieces</span></td>
+                    <td>Number of Pieces</td>
+                    <td><span class="field-type number">number</span></td>
+                    <td>Enter quantity</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>4</td>
+                    <td><span class="field-key">tone</span></td>
+                    <td>Tone / Voice</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>5</td>
+                    <td><span class="field-key">target_audience</span></td>
+                    <td>Target Audience</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. Small businesses</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>6</td>
+                    <td><span class="field-key">reference_url</span></td>
+                    <td>Brief / Reference Link</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>https://...</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Design Production -->
+    <div class="category-section">
+        <div class="category-header design-production">🎨 Design Production (6 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>33</td>
+                    <td><span class="field-key">target_audience</span></td>
+                    <td>Target Audience</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>Who is this for?</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>42</td>
+                    <td><span class="field-key">design_type</span></td>
+                    <td>Design Type</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>8</td>
+                    <td><span class="field-key">dimensions</span></td>
+                    <td>Size / Dimensions</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. 1080x1080</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>9</td>
+                    <td><span class="field-key">brand_colors</span></td>
+                    <td>Brand Colours</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. #FF5733</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>10</td>
+                    <td><span class="field-key">file_format</span></td>
+                    <td>File Format(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>11</td>
+                    <td><span class="field-key">reference_url</span></td>
+                    <td>Reference Link</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>https://...</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Digital Marketing -->
+    <div class="category-section">
+        <div class="category-header digital-marketing">📊 Digital Marketing (5 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>12</td>
+                    <td><span class="field-key">platform</span></td>
+                    <td>Platform(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>13</td>
+                    <td><span class="field-key">objective</span></td>
+                    <td>Campaign Objective</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>14</td>
+                    <td><span class="field-key">monthly_budget</span></td>
+                    <td>Est. Monthly Budget</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. $500-$1000</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>15</td>
+                    <td><span class="field-key">target_audience</span></td>
+                    <td>Target Audience</td>
+                    <td><span class="field-type textarea">textarea</span></td>
+                    <td>Describe your audience</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>16</td>
+                    <td><span class="field-key">landing_page</span></td>
+                    <td>Landing Page URL</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>https://...</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Performance Marketing -->
+    <div class="category-section">
+        <div class="category-header performance-marketing">📈 Performance Marketing (4 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>17</td>
+                    <td><span class="field-key">platform</span></td>
+                    <td>Platform(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>18</td>
+                    <td><span class="field-key">campaign_type</span></td>
+                    <td>Campaign Type</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>19</td>
+                    <td><span class="field-key">monthly_budget</span></td>
+                    <td>Monthly Ad Budget</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. $1000</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>20</td>
+                    <td><span class="field-key">kpi_target</span></td>
+                    <td>KPI Target</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. 3.0x ROAS</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Social Media -->
+    <div class="category-section">
+        <div class="category-header social-media">📱 Social Media (5 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>27</td>
+                    <td><span class="field-key">platforms</span></td>
+                    <td>Platform(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>28</td>
+                    <td><span class="field-key">posts_per_month</span></td>
+                    <td>Posts / Month</td>
+                    <td><span class="field-type number">number</span></td>
+                    <td>E.g. 8</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>29</td>
+                    <td><span class="field-key">reels_per_month</span></td>
+                    <td>Reels / Month</td>
+                    <td><span class="field-type number">number</span></td>
+                    <td>E.g. 4</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>30</td>
+                    <td><span class="field-key">content_pillars</span></td>
+                    <td>Content Pillars</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. Education; Entertainment</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>31</td>
+                    <td><span class="field-key">scheduling</span></td>
+                    <td>Who Schedules Posts?</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Video Production -->
+    <div class="category-section">
+        <div class="category-header video-production">🎬 Video Production (8 Fields)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Field Key</th>
+                    <th>Label</th>
+                    <th>Type</th>
+                    <th>Placeholder</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>44</td>
+                    <td><span class="field-key">platform</span></td>
+                    <td>Platform</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>45</td>
+                    <td><span class="field-key">shoot_type</span></td>
+                    <td>Shoot / Video Type</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>46</td>
+                    <td><span class="field-key">target_audience</span></td>
+                    <td>Target Audience</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>Who is this for?</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>22</td>
+                    <td><span class="field-key">location</span></td>
+                    <td>Location</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>E.g. Studio / Onsite</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>23</td>
+                    <td><span class="field-key">talent</span></td>
+                    <td>Talent / Actors</td>
+                    <td><span class="field-type text">text</span></td>
+                    <td>Describe talent needed</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>24</td>
+                    <td><span class="field-key">products_props</span></td>
+                    <td>Products / Props</td>
+                    <td><span class="field-type textarea">textarea</span></td>
+                    <td>Describe what to film</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>25</td>
+                    <td><span class="field-key">deliverable_format</span></td>
+                    <td>Deliverable Format(s)</td>
+                    <td><span class="field-type multiselect">multiselect</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+                <tr>
+                    <td>26</td>
+                    <td><span class="field-key">script</span></td>
+                    <td>Script</td>
+                    <td><span class="field-type select">select</span></td>
+                    <td>-</td>
+                    <td><span class="status">✓ Active</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="footer">
+        <p><strong>Field Types Summary:</strong> multiselect (8) | select (9) | text (12) | textarea (2) | number (3)</p>
+        <p>All fields are Global (not service-specific) and Active in the system.</p>
+        <p>Export Date: March 27, 2026 | System: BG Operations APP V1</p>
+    </div>
+</body>
+</html>

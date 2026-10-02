@@ -1,0 +1,35 @@
+id,category,service_id,field_key,label,field_type,placeholder,options,is_active,sort_order
+1,"Content Creation",,platform,Platform(s),multiselect,,"[""Instagram"",""TikTok"",""Facebook"",""LinkedIn"",""YouTube"",""Twitter\/X"",""Website\/Blog"",""Email""]",1,0
+41,"Content Creation",,content_type,"Content Type",select,,"[""Post Caption"",""Blog Article"",""Script"",""Newsletter"",""Ad Copy"",""Product Description"",""Other""]",1,1
+3,"Content Creation",,pieces,"Number of Pieces",number,"e.g. 3",,1,2
+4,"Content Creation",,tone,"Tone / Voice",select,,"[""Professional"",""Casual"",""Fun & Playful"",""Inspirational"",""Educational""]",1,3
+5,"Content Creation",,target_audience,"Target Audience",text,"e.g. Women 25–34 interested in fitness",,1,4
+6,"Content Creation",,reference_url,"Brief / Reference Link",text,"Dropbox, Google Drive, Notion…",,1,5
+33,"Design Production",,target_audience,"Target Audience",text,,,1,0
+42,"Design Production",,design_type,"Design Type",select,,"[""Logo"",""Business Card"",""Poster \/ Flyer"",""Social Media Banner"",""Digital Banner"",""Print Banner"",""Brand Kit"",""Social Media Template"",""Other""]",1,1
+8,"Design Production",,dimensions,"Size / Dimensions",text,"e.g. A4, 1080×1080px, 16:9",,1,2
+9,"Design Production",,brand_colors,"Brand Colours",text,"e.g. #1D4ED8, Navy + Gold",,1,3
+10,"Design Production",,file_format,"File Format(s)",multiselect,,"[""PNG"",""JPG"",""PDF"",""AI \/ Vector"",""PSD"",""SVG""]",1,4
+11,"Design Production",,reference_url,"Reference Link",text,"Pinterest, Behance, or any reference URL",,1,5
+12,"Digital Marketing",,platform,Platform(s),multiselect,,"[""Facebook"",""Instagram"",""TikTok"",""Google"",""LinkedIn"",""Snapchat""]",1,0
+13,"Digital Marketing",,objective,"Campaign Objective",select,,"[""Brand Awareness"",""Traffic"",""Lead Generation"",""Conversions"",""Engagement"",""App Installs""]",1,1
+14,"Digital Marketing",,monthly_budget,"Est. Monthly Budget",text,"e.g. AED 3,000 / month",,1,2
+15,"Digital Marketing",,target_audience,"Target Audience",textarea,"Age, interests, location, demographics…",,1,3
+16,"Digital Marketing",,landing_page,"Landing Page URL",text,https://…,,1,4
+17,"Performance Marketing",,platform,Platform(s),multiselect,,"[""Facebook \/ Meta"",""Google Ads"",""TikTok Ads"",""Snapchat Ads"",""LinkedIn Ads""]",1,0
+18,"Performance Marketing",,campaign_type,"Campaign Type",select,,"[""Lead Generation"",""Traffic"",""Sales \/ Conversions"",""Retargeting"",""App Installs""]",1,1
+19,"Performance Marketing",,monthly_budget,"Monthly Ad Budget",text,"e.g. AED 5,000 / month",,1,2
+20,"Performance Marketing",,kpi_target,"KPI Target",text,"e.g. 50 leads, CPC < AED 2",,1,3
+27,"Social Media",,platforms,Platform(s),multiselect,,"[""Instagram"",""TikTok"",""Facebook"",""LinkedIn"",""Twitter\/X"",""Snapchat""]",1,0
+28,"Social Media",,posts_per_month,"Posts / Month",number,"e.g. 12",,1,1
+29,"Social Media",,reels_per_month,"Reels / Month",number,"e.g. 4",,1,2
+30,"Social Media",,content_pillars,"Content Pillars",text,"e.g. Educational, Promotional, Behind-the-scenes",,1,3
+31,"Social Media",,scheduling,"Who Schedules Posts?",select,,"[""Our team schedules"",""Please schedule for us"",""Mix of both""]",1,4
+44,"Video Production",,platform,Platform,multiselect,,"[""Facebook"",""Tiktok""]",1,0
+45,"Video Production",,shoot_type,"Shoot / Video Type",select,,"[""Short Reel (\u226430s)"",""Medium Video (\u22641min)"",""Long Video (1\u20132min)"",""Photo Shoot"",""Studio Session"",""Interview \/ Talking Head"",""Other""]",1,0
+46,"Video Production",,target_audience,"Target Audience",text,,,1,0
+22,"Video Production",,location,Location,text,"e.g. Studio, Client office, Outdoor",,1,1
+23,"Video Production",,talent,"Talent / Actors",text,"Names, or ""No talent needed""",,1,2
+24,"Video Production",,products_props,"Products / Props",textarea,"Items, products or props to feature…",,1,3
+25,"Video Production",,deliverable_format,"Deliverable Format(s)",multiselect,,"[""MP4 (Edited)"",""MOV"",""Raw + Edited"",""Photos (JPG)"",""Photos (RAW)""]",1,4
+26,"Video Production",,script,Script,select,,"[""I will provide a script"",""Please write the script"",""No script needed""]",1,5

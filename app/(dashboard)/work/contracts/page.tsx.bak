@@ -1,0 +1,419 @@
+"use client"
+
+import { Sidebar } from "@/components/layout/sidebar"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Plus, Search, Filter, Calendar, Users, Clock, CheckCircle2, AlertCircle, TrendingUp, MoreVertical, Repeat, Zap } from "lucide-react"
+import { formatCurrency, formatDate } from "@/lib/utils"
+
+// Mock data
+const projects: any[] = [
+  {
+    id: 1,
+    name: "Website Redesign",
+    client: "TechCorp",
+    customerType: "one-time",
+    status: "in-progress",
+    progress: 75,
+    budget: 45000,
+    spent: 33750,
+    startDate: new Date("2026-01-15"),
+    endDate: new Date("2026-03-15"),
+    team: ["Sarah Chen", "Mike Johnson", "Lisa Martinez"],
+    tasks: { total: 24, completed: 18, pending: 6 },
+    priority: "high",
+    milestones: [
+      { name: "Design Phase", completed: true },
+      { name: "Development", completed: false, current: true },
+      { name: "Testing", completed: false },
+      { name: "Launch", completed: false },
+    ],
+  },
+  {
+    id: 2,
+    name: "Content Marketing Campaign",
+    client: "RetailCo",
+    customerType: "monthly",
+    monthlyRevenue: 4500,
+    status: "in-progress",
+    progress: 60,
+    budget: 12000,
+    spent: 7200,
+    startDate: new Date("2026-02-01"),
+    endDate: new Date("2026-04-30"),
+    team: ["Mike Johnson", "Emma Davis", "Lisa Martinez"],
+    tasks: { total: 32, completed: 19, pending: 13 },
+    priority: "medium",
+    subscriptionMonths: 12,
+    milestones: [
+      { name: "Strategy", completed: true },
+      { name: "Content Creation", completed: false, current: true },
+      { name: "Distribution", completed: false },
+      { name: "Analysis", completed: false },
+    ],
+  },
+  {
+    id: 3,
+    name: "Social Media Management",
+    client: "FashionBrand",
+    customerType: "monthly",
+    monthlyRevenue: 3200,
+    status: "in-progress",
+    progress: 85,
+    budget: 8000,
+    spent: 6800,
+    startDate: new Date("2026-01-01"),
+    endDate: new Date("2026-12-31"),
+    team: ["Emma Davis", "David Park"],
+    tasks: { total: 120, completed: 102, pending: 18 },
+    priority: "medium",
+    subscriptionMonths: 12,
+    milestones: [
+      { name: "Q1 Content", completed: true },
+      { name: "Q2 Planning", completed: false, current: true },
+      { name: "Q3 Planning", completed: false },
+      { name: "Q4 Planning", completed: false },
+    ],
+  },
+  {
+    id: 4,
+    name: "SEO Optimization",
+    client: "LegalFirm",
+    customerType: "one-time",
+    status: "planning",
+    progress: 15,
+    budget: 18000,
+    spent: 2700,
+    startDate: new Date("2026-02-10"),
+    endDate: new Date("2026-08-10"),
+    team: ["Alex Kumar"],
+    tasks: { total: 45, completed: 7, pending: 38 },
+    priority: "high",
+    milestones: [
+      { name: "Audit", completed: false, current: true },
+      { name: "On-Page SEO", completed: false },
+      { name: "Content Strategy", completed: false },
+      { name: "Link Building", completed: false },
+    ],
+  },
+  {
+    id: 5,
+    name: "Email Marketing Automation",
+    client: "EcommerceCo",
+    customerType: "monthly",
+    monthlyRevenue: 2800,
+    status: "on-hold",
+    progress: 40,
+    budget: 15000,
+    spent: 6000,
+    startDate: new Date("2026-01-20"),
+    endDate: new Date("2026-05-20"),
+    team: ["Mike Johnson", "Jessica Wong"],
+    tasks: { total: 28, completed: 11, pending: 17 },
+    priority: "low",
+    subscriptionMonths: 6,
+    milestones: [
+      { name: "Setup", completed: true },
+      { name: "Template Design", completed: false, current: true },
+      { name: "Automation", completed: false },
+      { name: "Testing", completed: false },
+    ],
+  },
+  {
+    id: 6,
+    name: "Brand Identity",
+    client: "StartupXYZ",
+    customerType: "one-time",
+    status: "completed",
+    progress: 100,
+    budget: 25000,
+    spent: 24500,
+    startDate: new Date("2025-12-01"),
+    endDate: new Date("2026-02-01"),
+    team: ["Sarah Chen", "Tom Anderson"],
+    tasks: { total: 18, completed: 18, pending: 0 },
+    priority: "high",
+    milestones: [
+      { name: "Research", completed: true },
+      { name: "Design", completed: true },
+      { name: "Guidelines", completed: true },
+      { name: "Delivery", completed: true },
+    ],
+  },
+]
+
+export default function ProjectsPage() {
+  const totalBudget = projects.reduce((sum, p) => sum + p.budget, 0)
+  const totalSpent = projects.reduce((sum, p) => sum + p.spent, 0)
+  const activeProjects = projects.filter(p => p.status === 'in-progress').length
+  const avgProgress = projects.reduce((sum, p) => sum + p.progress, 0) / projects.length
+  
+  // Calculate subscription metrics
+  const monthlyProjects = projects.filter(p => p.customerType === 'monthly')
+  const oneTimeProjects = projects.filter(p => p.customerType === 'one-time')
+  const monthlyRecurringRevenue = monthlyProjects.reduce((sum, p) => sum + (p.monthlyRevenue || 0), 0)
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      
+      <main className="flex-1 md:ml-64">
+        {/* Header */}
+        <header className="border-b bg-card px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">Projects & Milestones</h1>
+              <p className="text-sm text-muted-foreground">Manage and track all client projects</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button variant="outline">
+                <Filter className="mr-2 h-4 w-4" />
+                Filter
+              </Button>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                New Project
+              </Button>
+            </div>
+          </div>5">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Total Budget</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(totalBudget)}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {formatCurrency(totalSpent)} spent ({Math.round((totalSpent / totalBudget) * 100)}%)
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-blue-500">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <Repeat className="h-4 w-4 text-blue-500" />
+                  Monthly Revenue
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-600">{formatCurrency(monthlyRecurringRevenue)}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {monthlyProjects.length} subscription clients
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{activeProjects}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {monthlyProjects.length} monthly • {oneTimeProjects.length} one-time-medium">Active Projects</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{activeProjects}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {projects.length} total projects
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Avg Progress</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{Math.round(avgProgress)}%</div>
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                  <TrendingUp className="h-3 w-3 text-green-500" />
+                  On track
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Team Members</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">12</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Across all projects
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Projects List */}
+          <div className="space-y-4">
+            {projects.map((proj
+                          variant={project.customerType === 'monthly' ? 'default' : 'outline'}
+                          className={project.customerType === 'monthly' ? 'bg-blue-600' : ''}
+                        >
+                          {project.customerType === 'monthly' ? (
+                            <>
+                              <Repeat className="h-3 w-3 mr-1" />
+                              Monthly Subscription
+                            </>
+                          ) : (
+                            <>
+                              <Zap className="h-3 w-3 mr-1" />
+                              One-Time Project
+                            </>
+                          )}
+                        </Badge>
+                        <Badge variant={
+                          project.priority === 'high' ? 'destructive' :
+                          project.priority === 'medium' ? 'warning' :
+                          'secondary'
+                        }>
+                          {project.priority}
+                        </Badge>
+                      </div>
+                      <CardDescription className="flex items-center gap-4">
+                        <span>Client: {project.client}</span>
+                        {project.customerType === 'monthly' && project.monthlyRevenue && (
+                          <>
+                            <span>•</span>
+                            <span className="text-blue-600 font-semibold">
+                              {formatCurrency(project.monthlyRevenue)}/month
+                            </span>
+                          </>
+                        )}'info' :
+                          project.status === 'on-hold' ? 'warning' :
+                          'secondary'
+                        }>
+                          {project.status}
+                        </Badge>
+                        <Badge variant={
+                          project.priority === 'high' ? 'destructive' :
+                          project.priority === 'medium' ? 'warning' :
+                          'secondary'
+                        }>
+                          {project.priority}
+                        </Badge>
+                      </div>
+                      <CardDescription className="flex items-center gap-4">
+                        <span>Client: {project.client}</span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {formatDate(project.startDate)} - {formatDate(project.endDate)}
+                        </span>
+                      </CardDescription>
+                    </div>
+                    <Button variant="ghost" size="icon">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Progress Bar */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium">Overall Progress</span>
+                      <span className="text-sm fo5 gap-4 pt-4 border-t">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">
+                        {project.customerType === 'monthly' ? 'Contract Value' : 'Budget'}
+                      </p>
+                      <p className="text-sm font-semibold">{formatCurrency(project.budget)}</p>
+                      {project.customerType === 'monthly' && project.subscriptionMonths && (
+                        <p className="text-xs text-muted-foreground">
+                          {project.subscriptionMonths} months
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Spent</p>
+                      <p className="text-sm font-semibold">{formatCurrency(project.spent)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {Math.round((project.spent / project.budget) * 100)}% used
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Tasks</p>
+                      <p className="text-sm font-semibold">
+                        {project.tasks.completed}/{project.tasks.total}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {Math.round((project.tasks.completed / project.tasks.total) * 100)}% done
+                      </p>
+                    </div>
+                    {project.customerType === 'monthly' && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Monthly Revenue</p>
+                        <p className="text-sm font-semibold text-blue-600">
+                          {formatCurrency(project.monthlyRevenue || 0)}
+                        </p>
+                        <p className="text-xs text-success">
+                          Recurring
+                        </p>
+                      </div>
+                    )}
+                    <div className={project.customerType === 'one-time' ? 'col-span-2' : ''}    milestone.completed ? 'bg-green-50 border-green-200' :
+                            milestone.current ? 'bg-blue-50 border-blue-200' :
+                            'bg-muted/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            {milestone.completed ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            ) : milestone.current ? (
+                              <Clock className="h-4 w-4 text-blue-600" />
+                            ) : (
+                              <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span className="text-xs font-medium">{milestone.name}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Stats Grid */}
+                  <div className="grid grid-cols-4 gap-4 pt-4 border-t">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Budget</p>
+                      <p className="text-sm font-semibold">{formatCurrency(project.budget)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Spent</p>
+                      <p className="text-sm font-semibold">{formatCurrency(project.spent)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Tasks</p>
+                      <p className="text-sm font-semibold">
+                        {project.tasks.completed}/{project.tasks.total}
+                        <span className="text-xs text-muted-foreground ml-1">
+                          ({Math.round((project.tasks.completed / project.tasks.total) * 100)}%)
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Team</p>
+                      <div className="flex -space-x-2">
+                        {project.team.map((member, index) => (
+                          <div 
+                            key={index}
+                            className="h-8 w-8 rounded-full bg-primary border-2 border-card flex items-center justify-center text-primary-foreground text-xs font-medium"
+                            title={member}
+                          >
+                            {member.split(' ').map(n => n[0]).join('').toUpperCase()}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

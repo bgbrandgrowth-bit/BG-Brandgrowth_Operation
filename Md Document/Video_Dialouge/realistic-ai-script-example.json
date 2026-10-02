@@ -1,0 +1,209 @@
+{
+  "example_name": "Khmer Tax Service Promo - Realistic AI Script",
+  "generate_request": {
+    "title": "សេវាប្រកាសពន្ធប្រចាំឆ្នាំ ២០២៦",
+    "brief": "បង្កើតវីដេអូខ្លីសម្រាប់ម្ចាស់អាជីវកម្ម ដើម្បីរំលឹកថ្ងៃផុតកំណត់ប្រកាសពន្ធប្រចាំឆ្នាំ និងជំរុញឱ្យទាក់ទង LBC សម្រាប់សេវាកម្មពេញលេញ។",
+    "audience": "ម្ចាស់អាជីវកម្មខ្នាតតូច និងមធ្យមនៅកម្ពុជា",
+    "tone": "professional, clear, trustworthy",
+    "language": "km",
+    "duration_sec": 60,
+    "cta": "ទាក់ទង Leopard Business Consultancy តាម Telegram/Facebook ឥឡូវនេះ",
+    "video_type": "explainer",
+    "director": "Production Lead - Khmer Business Team",
+    "format": "1080p 9:16",
+    "use_personal_key": true,
+    "persist": true
+  },
+  "expected_generated_data": {
+    "title": "សេវាប្រកាសពន្ធប្រចាំឆ្នាំ ២០២៦",
+    "brief": "វីដេអូរំលឹកកាតព្វកិច្ចពន្ធប្រចាំឆ្នាំសម្រាប់ម្ចាស់អាជីវកម្ម និងណែនាំសេវាកម្មគាំទ្រពី LBC។",
+    "video_type": "explainer",
+    "director": "Production Lead - Khmer Business Team",
+    "format": "1080p 9:16",
+    "duration_min": 1,
+    "scenes": [
+      {
+        "scene_number": 1,
+        "name": "Hook - ថ្ងៃផុតកំណត់ជិតមកដល់",
+        "description": "បើកឆាកដោយសំណួរខ្លី និងឆាប់ទាញចំណាប់អារម្មណ៍។",
+        "script_text": "Presenter: បងប្អូនម្ចាស់អាជីវកម្ម! ត្រៀមប្រកាសពន្ធប្រចាំឆ្នាំរួចហើយឬនៅ?\nPresenter: ថ្ងៃផុតកំណត់ជិតមកដល់ហើយ!",
+        "location_name": "ការិយាល័យ LBC",
+        "time_of_day": "morning",
+        "interior_exterior": "INT",
+        "duration_min": 1,
+        "shots": [
+          {
+            "shot_number": 1,
+            "shot_type": "medium",
+            "camera_angle": "eye_level",
+            "camera_movement": "static",
+            "duration_sec": 6,
+            "description": "Presenter មើលត្រង់កាមេរ៉ា បើកឆាកជាមួយសំណួរ",
+            "notes": "បង្ហាញ Caption: ថ្ងៃផុតកំណត់ជិតមកដល់"
+          },
+          {
+            "shot_number": 2,
+            "shot_type": "close_up",
+            "camera_angle": "eye_level",
+            "camera_movement": "zoom",
+            "duration_sec": 5,
+            "description": "បញ្ចូលអារម្មណ៍បន្ទាន់ដោយសម្លេងជឿជាក់",
+            "notes": "Cut to deadline graphic"
+          }
+        ]
+      },
+      {
+        "scene_number": 2,
+        "name": "ពន្ធដែលត្រូវប្រកាស",
+        "description": "ពន្យល់ប្រភេទពន្ធសំខាន់ៗដោយច្បាស់លាស់។",
+        "script_text": "Presenter: ពន្ធប្រចាំឆ្នាំដែលអាជីវកម្មភាគច្រើនត្រូវប្រកាស រួមមាន ពន្ធលើប្រាក់ចំណេញ ពន្ធប៉ាតង់ និងពន្ធលើស្លាកយីហោ។\nPresenter: រៀបចំឯកសារឲ្យបានត្រឹមត្រូវ នឹងជួយឲ្យការប្រកាសរលូន។",
+        "location_name": "ការិយាល័យ LBC - Meeting Corner",
+        "time_of_day": "afternoon",
+        "interior_exterior": "INT",
+        "duration_min": 1,
+        "shots": [
+          {
+            "shot_number": 1,
+            "shot_type": "wide",
+            "camera_angle": "eye_level",
+            "camera_movement": "pan",
+            "duration_sec": 10,
+            "description": "Presenter ឈរនៅជ្រុងអេក្រង់ មាន graphic រាយបញ្ជីពន្ធ",
+            "notes": "Motion graphic list 1,2,3"
+          },
+          {
+            "shot_number": 2,
+            "shot_type": "cutaway",
+            "camera_angle": "high_angle",
+            "camera_movement": "static",
+            "duration_sec": 8,
+            "description": "B-roll ឯកសារ វិក្កយបត្រ និងកុំព្យូទ័រគណនេយ្យ",
+            "notes": "Overlay text: Prepare documents early"
+          }
+        ]
+      },
+      {
+        "scene_number": 3,
+        "name": "LBC Service Solution",
+        "description": "បង្ហាញតម្លៃសេវាកម្ម និងអត្ថប្រយោជន៍ចម្បង។",
+        "script_text": "Presenter: បើបងប្អូនមិនទាន់ច្បាស់ពីនីតិវិធី ក្រុមការងារ LBC អាចជួយរៀបចំឯកសារ និងប្រកាសជូនបាន។\nPresenter: យើងផ្តល់ការប្រឹក្សាយោបល់ច្បាស់លាស់ និងទាន់ពេលវេលា។",
+        "location_name": "LBC Front Desk",
+        "time_of_day": "afternoon",
+        "interior_exterior": "INT",
+        "duration_min": 1,
+        "shots": [
+          {
+            "shot_number": 1,
+            "shot_type": "medium",
+            "camera_angle": "eye_level",
+            "camera_movement": "tracking",
+            "duration_sec": 10,
+            "description": "Presenter ដើរពន្យល់ជាមួយក្រុមការងារខាងក្រោយ",
+            "notes": "Show team collaboration"
+          },
+          {
+            "shot_number": 2,
+            "shot_type": "close_up",
+            "camera_angle": "eye_level",
+            "camera_movement": "static",
+            "duration_sec": 7,
+            "description": "បិទឆាកដោយសារសំខាន់អំពីភាពទាន់ពេល",
+            "notes": "Overlay: Reliable tax support"
+          }
+        ]
+      },
+      {
+        "scene_number": 4,
+        "name": "CTA",
+        "description": "អំពាវនាវឲ្យទាក់ទងភ្លាមៗ។",
+        "script_text": "Presenter: កុំរង់ចាំដល់ថ្ងៃចុងក្រោយ!\nPresenter: ទាក់ទង Leopard Business Consultancy តាម Telegram ឬ Facebook ឥឡូវនេះ។",
+        "location_name": "Brand Wall",
+        "time_of_day": "evening",
+        "interior_exterior": "INT",
+        "duration_min": 1,
+        "shots": [
+          {
+            "shot_number": 1,
+            "shot_type": "medium",
+            "camera_angle": "eye_level",
+            "camera_movement": "static",
+            "duration_sec": 8,
+            "description": "Presenter បង្ហាញ QR/Contact card",
+            "notes": "Display Telegram and Facebook handles"
+          }
+        ]
+      }
+    ],
+    "cast": [
+      {
+        "name": "Sinet",
+        "character_name": "Presenter",
+        "role": "Host",
+        "scene_numbers": [1, 2, 3, 4]
+      },
+      {
+        "name": "Dara",
+        "character_name": "Tax Specialist",
+        "role": "Support",
+        "scene_numbers": [3]
+      }
+    ],
+    "props": [
+      {
+        "name": "Invoice Folder",
+        "quantity": 1,
+        "responsible_person": "Production Assistant",
+        "scene_number": 2,
+        "notes": "Use real sample documents"
+      },
+      {
+        "name": "Calculator",
+        "quantity": 1,
+        "responsible_person": "Production Assistant",
+        "scene_number": 2,
+        "notes": null
+      },
+      {
+        "name": "Contact QR Board",
+        "quantity": 1,
+        "responsible_person": "Designer",
+        "scene_number": 4,
+        "notes": "Include Telegram and Facebook links"
+      }
+    ],
+    "locations": [
+      {
+        "name": "ការិយាល័យ LBC",
+        "address": "Phnom Penh",
+        "notes": "Main speaking area"
+      },
+      {
+        "name": "Brand Wall",
+        "address": "Phnom Penh",
+        "notes": "CTA closing shot"
+      }
+    ],
+    "checklist": [
+      {
+        "title": "Finalize Khmer script wording",
+        "phase": "pre_production",
+        "notes": "Ensure legal/tax terminology is accurate"
+      },
+      {
+        "title": "Prepare props and QR board",
+        "phase": "pre_production",
+        "notes": null
+      },
+      {
+        "title": "Record presenter voice and on-camera takes",
+        "phase": "production",
+        "notes": "Capture 2 takes per key line"
+      },
+      {
+        "title": "Add Khmer subtitles and social caption",
+        "phase": "post_production",
+        "notes": "Keep text concise for mobile"
+      }
+    ]
+  }
+}

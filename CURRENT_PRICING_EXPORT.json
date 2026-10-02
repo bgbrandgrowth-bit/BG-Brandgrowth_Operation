@@ -1,0 +1,158 @@
+{
+  "services": [
+    {
+      "key": "smm",
+      "name": "Social Media Page Management",
+      "category": "Monthly Management",
+      "current_price": 79,
+      "pricing_type": "monthly",
+      "description": "Professional management of Facebook and Instagram pages including content scheduling, publishing, and basic community handling for consistent brand presence."
+    },
+    {
+      "key": "tiktok",
+      "name": "TikTok Account Management",
+      "category": "Monthly Management",
+      "current_price": 49,
+      "pricing_type": "monthly",
+      "description": "Ongoing TikTok account handling including upload scheduling, caption support, hashtag structure, and publishing workflow."
+    },
+    {
+      "key": "ads",
+      "name": "Ads & Boost Management",
+      "category": "Monthly Management",
+      "current_price": 89,
+      "pricing_type": "monthly",
+      "description": "Setup, monitoring, and optimisation of Facebook and Instagram ad campaigns. Client ad budget is paid separately."
+    },
+    {
+      "key": "report",
+      "name": "Monthly Performance Report",
+      "category": "Monthly Management",
+      "current_price": 25,
+      "pricing_type": "add-on",
+      "description": "Monthly reporting summary covering reach, engagement, ad results, and practical recommendations for the next cycle."
+    },
+    {
+      "key": "content",
+      "name": "Content Creation",
+      "category": "Creative Deliverable",
+      "current_price": 45,
+      "pricing_type": "per unit",
+      "description": "Creation of written social content including caption writing, message structure, and platform-ready copy for one approved content unit."
+    },
+    {
+      "key": "scriptwriting",
+      "name": "Video Scriptwriting",
+      "category": "Creative Deliverable",
+      "current_price": 25,
+      "pricing_type": "per script",
+      "description": "Scriptwriting for one short marketing video including message flow, CTA direction, dialogue or presenter wording, and brand tone alignment."
+    },
+    {
+      "key": "poster",
+      "name": "Poster & Artwork Design",
+      "category": "Creative Deliverable",
+      "current_price": 25,
+      "pricing_type": "per design",
+      "description": "Design of one promotional poster or branded artwork in approved visual style for social media, digital promotion, or print-ready use."
+    },
+    {
+      "key": "video_short",
+      "name": "Short-Form Video Production (≤30 Seconds)",
+      "category": "Production",
+      "current_price": 45,
+      "pricing_type": "per video",
+      "description": "Production and editing of short promotional videos up to 30 seconds for reels, product highlights, quick offers, and social engagement content."
+    },
+    {
+      "key": "video_medium",
+      "name": "Standard Video Production (≤1 Minute)",
+      "category": "Production",
+      "current_price": 75,
+      "pricing_type": "per video",
+      "description": "Professional production and editing of videos up to 1 minute for service promotion, product presentation, social ads, and branded marketing content."
+    },
+    {
+      "key": "video_long",
+      "name": "Extended Video Production (1-2 Minutes)",
+      "category": "Production",
+      "current_price": 135,
+      "pricing_type": "per video",
+      "description": "End-to-end branded video production for 1-2 minute campaign videos, storytelling content, service explainers, and stronger promotional communication."
+    },
+    {
+      "key": "photo",
+      "name": "Professional Photography Session",
+      "category": "Production",
+      "current_price": 55,
+      "pricing_type": "per session",
+      "description": "Professional product or lifestyle photography session with basic setup, image selection, and standard retouching for social media and promotional use."
+    },
+    {
+      "key": "studio",
+      "name": "Studio Filming Session",
+      "category": "Production",
+      "current_price": 35,
+      "pricing_type": "per session",
+      "description": "Indoor studio filming session with controlled background and basic lighting support for interviews, reviews, tutorials, and promotional recording."
+    },
+    {
+      "key": "revision",
+      "name": "Content Revision",
+      "category": "Production",
+      "current_price": 15,
+      "pricing_type": "per request",
+      "description": "Revision of one existing content item through re-editing, caption update, simple visual refresh, or formatting correction."
+    },
+    {
+      "key": "group_share",
+      "name": "Group Sharing & Scheduling Add-On",
+      "category": "Support Add-On",
+      "current_price": 18,
+      "pricing_type": "add-on",
+      "description": "Optional support task for Facebook group sharing and scheduling coordination; recommended as an add-on, not a headline service."
+    }
+  ],
+  "packages": [
+    {
+      "name": "Starter Package",
+      "duration": "monthly",
+      "current_price": 149,
+      "discount_percent": 15,
+      "is_popular": false,
+      "description": "Basic monthly support for very small businesses that need simple online presence and consistent posting."
+    },
+    {
+      "name": "Launch Package",
+      "duration": "monthly",
+      "current_price": 249,
+      "discount_percent": 18,
+      "is_popular": false,
+      "description": "Professional starting package for businesses that need stronger content support, visual branding, and entry-level video production."
+    },
+    {
+      "name": "Growth Package",
+      "duration": "monthly",
+      "current_price": 399,
+      "discount_percent": 20,
+      "is_popular": true,
+      "description": "Balanced monthly marketing package for growing businesses that need more content, multi-platform support, and stronger visibility."
+    },
+    {
+      "name": "Scale Package",
+      "duration": "monthly",
+      "current_price": 649,
+      "discount_percent": 22,
+      "is_popular": false,
+      "description": "Advanced monthly package for brands that need more content volume, ad support, and more structured marketing execution."
+    },
+    {
+      "name": "Elite Package",
+      "duration": "monthly",
+      "current_price": 899,
+      "discount_percent": 24,
+      "is_popular": false,
+      "description": "Premium monthly package for brands that need high-output content production, campaign support, and priority execution."
+    }
+  ]
+}

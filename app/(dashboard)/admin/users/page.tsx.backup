@@ -1,0 +1,408 @@
+"use client"
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Plus, Search, Filter, MoreVertical, Mail, Phone, Shield, Edit2, Trash2 } from "lucide-react"
+import { formatDate } from "@/lib/utils"
+import { useState, useEffect, useRef } from "react"
+import { usersApi, rolesApi } from "@/lib/admin-api"
+import { PageSkeleton } from "@/components/ui/skeleton-loader"
+import { USERS_CACHE_TTL_MS, getUsersCache, setUsersCache } from "@/lib/admin-cache"
+
+interface User {
+  id: number
+  name: string
+  email: string
+  phone?: string
+  position?: string
+  department?: string
+  avatar: string
+  is_active: boolean
+  last_login_at?: string
+  roles?: Array<{
+    id: number
+    name: string
+    slug: string
+  }>
+  permissions?: string[]
+}
+
+interface Stats {
+  total: number
+  active: number
+  inactive: number
+  by_department?: Record<string, number>
+}
+
+interface Role {
+  id: number
+  name: string
+  slug: string
+  users_count: number
+  permissions_count: number
+}
+
+export default function UsersPage() {
+  const initialCache = getUsersCache()
+  const [users, setUsers] = useState<User[]>(() => initialCache?.users ?? [])
+  const [stats, setStats] = useState<Stats | null>(() => initialCache?.stats ?? null)
+  const [roles, setRoles] = useState<Role[]>(() => initialCache?.roles ?? [])
+  const [loading, setLoading] = useState(() => {
+    if (!initialCache) return true
+    return Date.now() - initialCache.timestamp > USERS_CACHE_TTL_MS
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState("")
+  const loadingRef = useRef(false)
+
+  // Helper function to get team color
+  const getTeamColor = (teamName: string): string => {
+    const colors: Record<string, string> = {
+      'Creative': 'bg-purple-500',
+      'Content': 'bg-blue-500',
+      'Marketing': 'bg-green-500',
+      'Sales': 'bg-yellow-500',
+      'Production': 'bg-pink-500',
+      'Development': 'bg-indigo-500',
+      'Design': 'bg-rose-500',
+      'Management': 'bg-orange-500',
+    }
+    return colors[teamName] || 'bg-gray-500'
+  }
+
+  useEffect(() => {
+    const cache = getUsersCache()
+    const cacheFresh = cache && (Date.now() - cache.timestamp) <= USERS_CACHE_TTL_MS
+    if (cacheFresh) {
+      setLoading(false)
+      return
+    }
+
+    const hasCache = !!cache
+    if (hasCache) {
+      setLoading(false)
+    }
+
+    if (!loadingRef.current) {
+      loadData(hasCache)
+    }
+  }, [])
+
+  const loadData = async (background = false) => {
+    if (loadingRef.current) return
+    loadingRef.current = true
+    if (!background) {
+      setLoading(true)
+    }
+    
+    try {
+      const [usersRes, statsRes, rolesRes] = await Promise.all([
+        usersApi.getAll(),
+        usersApi.getStats(),
+        rolesApi.getAll()
+      ])
+
+      let nextUsers = users
+      let nextStats = stats
+      let nextRoles = roles
+
+      if (usersRes?.success && usersRes.data?.data) {
+        nextUsers = usersRes.data.data
+      } else if (!background) {
+        setError('Failed to load users')
+      }
+      
+      if (statsRes?.success && statsRes.data) {
+        nextStats = statsRes.data
+      }
+      
+      if (rolesRes?.success && rolesRes.data?.data) {
+        nextRoles = rolesRes.data.data
+      }
+
+      setUsers(nextUsers)
+      setStats(nextStats)
+      setRoles(nextRoles)
+      setUsersCache({
+        users: nextUsers,
+        stats: nextStats,
+        roles: nextRoles,
+        timestamp: Date.now(),
+      })
+    } catch (error: any) {
+      console.error('Failed to load data:', error)
+      if (!background) {
+        setError(error.message || 'Failed to load data')
+      }
+    } finally {
+      if (!background) {
+        setLoading(false)
+      }
+      loadingRef.current = false
+    }
+  }
+
+  const filteredUsers = (users || []).filter(user => 
+    user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    user.email.toLowerCase().includes(searchQuery.toLowerCase())
+  )
+
+  // Calculate teams from departments
+  const teamStats = stats?.by_department ? 
+    Object.entries(stats.by_department).map(([name, count]) => ({
+      name,
+      members: count,
+      color: getTeamColor(name)
+    })) : []
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-background">
+        <main className="main-content">
+          <header className="border-b bg-card px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-bold">Users & Teams</h1>
+                <p className="text-sm text-muted-foreground">Manage users, teams, roles, and permissions</p>
+              </div>
+            </div>
+          </header>
+          <div className="p-6">
+            <PageSkeleton />
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <main className="main-content">
+        {/* Header */}
+        <header className="border-b bg-card px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">Users & Teams</h1>
+              <p className="text-sm text-muted-foreground">Manage users, teams, roles, and permissions</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button variant="outline">
+                <Filter className="mr-2 h-4 w-4" />
+                Filter
+              </Button>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Add User
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <div className="p-6 space-y-6">
+          {/* Stats Cards */}
+          <div className="grid gap-4 md:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats?.total || 0}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stats?.active || 0} active, {stats?.inactive || 0} inactive
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Teams</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{teamStats?.length || 0}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Across all departments
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Active Sessions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats?.active || 0}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Currently online
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Roles</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{roles?.length || 0}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Permission groups
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Teams & Roles */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Teams</CardTitle>
+                <CardDescription>Department-wise team distribution</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {(teamStats || []).map((team) => (
+                    <div key={team.name} className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={`h-10 w-10 rounded-lg ${team.color} flex items-center justify-center text-white font-medium`}>
+                          {team.members}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{team.name}</p>
+                          <p className="text-xs text-muted-foreground">{team.members} members</p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm">
+                        View
+                      </Button>
+                    </div>
+                  ))}
+                  {(!teamStats || teamStats.length === 0) && (
+                    <p className="text-sm text-muted-foreground text-center py-4">No teams found</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Roles & Permissions</CardTitle>
+                <CardDescription>Role-based access control</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {(roles || []).map((role) => (
+                    <div key={role.id} className="flex items-center justify-between p-3 border rounded-lg">
+                      <div className="flex items-center gap-3">
+                        <Shield className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="text-sm font-medium">{role.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {role.users_count} users • {role.permissions_count} permissions
+                          </p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon">
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Users Table */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>All Users</CardTitle>
+                  <CardDescription>Complete list of team members</CardDescription>
+                </div>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    placeholder="Search users..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-64 rounded-md border bg-background py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-md border">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b bg-muted/50">
+                      <th className="text-left p-4 font-medium text-sm">User</th>
+                      <th className="text-left p-4 font-medium text-sm">Role</th>
+                      <th className="text-left p-4 font-medium text-sm">Team</th>
+                      <th className="text-left p-4 font-medium text-sm">Status</th>
+                      <th className="text-left p-4 font-medium text-sm">Last Active</th>
+                      <th className="text-left p-4 font-medium text-sm">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((user) => (
+                      <tr key={user.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-medium">
+                              {user.avatar}
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium">{user.name}</p>
+                              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                <Mail className="h-3 w-3" />
+                                {user.email}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <p className="text-sm">{user.position || 'N/A'}</p>
+                        </td>
+                        <td className="p-4">
+                          <Badge variant="secondary">{user.department || 'N/A'}</Badge>
+                        </td>
+                        <td className="p-4">
+                          <Badge variant={user.is_active ? 'success' : 'secondary'}>
+                            {user.is_active ? 'active' : 'inactive'}
+                          </Badge>
+                        </td>
+                        <td className="p-4">
+                          <p className="text-sm text-muted-foreground">
+                            {user.last_login_at ? formatDate(new Date(user.last_login_at)) : 'Never'}
+                          </p>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="icon">
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredUsers.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                          No users found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    </div>
+  )
+}
