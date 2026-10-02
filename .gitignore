@@ -41,3 +41,12 @@ next-env.d.ts
 *.swp
 *.swo
 *~
+
+# Database Dumps (environment specific)
+*.sql
+*.sqlite
+
+# Application & Service Logs
+/logs/
+/backend/storage/logs/
+

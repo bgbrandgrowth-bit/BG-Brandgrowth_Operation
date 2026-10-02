@@ -1,0 +1,21 @@
+<service>
+  <id>BGOperationFrontend</id>
+  <name>BG Operation Frontend Service</name>
+  <description>BG Operation Agency Management System - Next.js Web Frontend Service on Port 5000.</description>
+  <executable>C:\Windows\System32\cmd.exe</executable>
+  <arguments>/c "D:\1.Production\4.BG_Operation_APP_V1\start-frontend.bat"</arguments>
+  <workingdirectory>D:\1.Production\4.BG_Operation_APP_V1</workingdirectory>
+  <dependOn>BGOperationBackend</dependOn>
+  <env name="PORT" value="5000" />
+  <env name="HOSTNAME" value="0.0.0.0" />
+  <env name="PATH" value="C:\Users\BG-ADMIN\AppData\Local\Programs\nodejs;C:\Program Files\nodejs;C:\php;C:\composer;%PATH%" />
+  <logpath>D:\1.Production\4.BG_Operation_APP_V1\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <resetfailure>1 hour</resetfailure>
+</service>

@@ -1,0 +1,20 @@
+<service>
+  <id>BGOperationBackend</id>
+  <name>BG Operation Backend Service</name>
+  <description>BG Operation Agency Management System - Laravel REST API Backend on Port 7000.</description>
+  <executable>C:\php\php.exe</executable>
+  <arguments>artisan serve --host 0.0.0.0 --port 7000 --no-reload</arguments>
+  <workingdirectory>D:\1.Production\4.BG_Operation_APP_V1\backend</workingdirectory>
+  <dependOn>MySQL267</dependOn>
+  <env name="PHP_CLI_SERVER_WORKERS" value="8" />
+  <env name="PATH" value="C:\php;C:\composer;C:\Program Files\MySQL\MySQL Server 26.7\bin;%PATH%" />
+  <logpath>D:\1.Production\4.BG_Operation_APP_V1\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <resetfailure>1 hour</resetfailure>
+</service>
