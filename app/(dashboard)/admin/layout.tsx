@@ -17,6 +17,7 @@ const ADMIN_AREA_PERMISSIONS = [
   'admin.knowledge.view',
   'admin.audit.view',
   'admin.reminders.view',
+  'work.recycle-bin',
 ]
 
 import { AdminTopNav } from '@/components/admin/admin-top-nav'

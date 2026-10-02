@@ -447,11 +447,11 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="main-content h-screen max-h-screen flex flex-col bg-background/95 overflow-hidden">
+    <div className="main-content min-h-screen flex flex-col bg-background/95 w-full">
 
-      {/* ── Compact Header (Fit & Sticky) ───────────────────────────── */}
-      <header className="border-b bg-card/90 backdrop-blur-md flex-shrink-0 px-4 sm:px-6 py-2 z-10">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between max-w-[1920px] mx-auto w-full">
+      {/* ── Compact Header (Full Width & Sticky) ───────────────────────────── */}
+      <header className="border-b border-border/60 bg-card/90 backdrop-blur-md flex-shrink-0 px-4 sm:px-6 py-2.5 z-10 w-full">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between w-full">
           <div className="flex items-center gap-2.5">
             <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-primary/80 text-primary-foreground shadow-xs flex-shrink-0">
               <LayoutDashboard className="h-4 w-4" />
@@ -465,7 +465,7 @@ export default function DashboardPage() {
                 <h1 className="text-sm sm:text-base font-bold tracking-tight leading-none">
                   {canSeeOps ? "Operations Analytics & Intelligence" : "My Dashboard"}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <span className="h-1 w-1 rounded-full bg-emerald-500"></span> Live Pipeline
                 </span>
               </div>
@@ -477,7 +477,7 @@ export default function DashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* View Switcher Tabs — Analytics is Default Active */}
-            <div className="inline-flex items-center rounded-lg border bg-muted/60 p-0.5 shadow-2xs">
+            <div className="inline-flex items-center rounded-lg border border-border/60 bg-muted/60 p-0.5 shadow-2xs">
               {canSeeOps && (
                 <button
                   onClick={() => setTab("analytics")}
@@ -507,7 +507,7 @@ export default function DashboardPage() {
 
             {tab === "analytics" && (
               <Select value={String(months)} onValueChange={v => setMonths(Number(v) as 3 | 6 | 12)}>
-                <SelectTrigger className="w-[120px] h-7 text-xs">
+                <SelectTrigger className="w-[115px] h-7 text-xs">
                   <Calendar className="mr-1 h-3 w-3 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>
@@ -547,8 +547,8 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* ── Main Viewport Container (Fills exactly 100% of remaining screen height) ── */}
-      <div className="flex-1 min-h-0 flex flex-col justify-between p-3 sm:p-4 max-w-[1920px] w-full mx-auto space-y-2.5 overflow-y-auto lg:overflow-hidden">
+      {/* ── Main Viewport Container (Full Fit & Responsive) ── */}
+      <div className="flex-1 flex flex-col p-3 sm:p-4 lg:p-5 w-full space-y-3.5 overflow-y-auto custom-scrollbar">
 
         {error && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-1.5 text-xs text-amber-900 shadow-2xs dark:bg-amber-950/20 dark:border-amber-800 dark:text-amber-200 shrink-0">
@@ -557,39 +557,39 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ── 4 Ergonomic Ultra-Compact Hero KPI Cards (Fits viewport) ── */}
-        <div className="grid gap-2.5 grid-cols-2 lg:grid-cols-4 shrink-0">
+        {/* ── 4 Ergonomic Hero KPI Cards (Full width fluid grid) ── */}
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 shrink-0">
 
           {/* KPI 1: Contract Revenue */}
-          <Card className="border-border/60 bg-card/90 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden">
+          <Card className="border-border/60 bg-card/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-indigo-500" />
-            <CardContent className="p-2.5 sm:p-3">
+            <CardContent className="p-3 sm:p-3.5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Contract Revenue</p>
-                  <p className="text-lg sm:text-xl font-extrabold tracking-tight mt-0.5">
+                  <p className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5 text-foreground">
                     {formatCurrency(revenueSummary.totalRevenue)}
                   </p>
                 </div>
-                <div className="rounded-lg bg-blue-500/10 p-1.5 text-blue-600 border border-blue-500/20">
-                  <Activity className="h-3.5 w-3.5" />
+                <div className="rounded-xl bg-blue-500/10 p-2 text-blue-600 border border-blue-500/20 shadow-2xs">
+                  <Activity className="h-4 w-4" />
                 </div>
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground truncate">
-                Avg: {formatCurrency(revenueSummary.avgContractValue)} / bundle · {formatPeriod(months)}
+              <p className="mt-1 text-[10.5px] text-muted-foreground truncate">
+                Avg: <span className="font-semibold text-foreground/80">{formatCurrency(revenueSummary.avgContractValue)}</span> / bundle · {formatPeriod(months)}
               </p>
             </CardContent>
           </Card>
 
           {/* KPI 2: Delivery Pressure / Overdue */}
-          <Card className="border-border/60 bg-card/90 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden">
+          <Card className="border-border/60 bg-card/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-500 to-amber-500" />
-            <CardContent className="p-2.5 sm:p-3">
+            <CardContent className="p-3 sm:p-3.5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Delivery Pressure</p>
                   <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <p className={`text-lg sm:text-xl font-extrabold tracking-tight ${myOverdueTasks.length > 0 ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
+                    <p className={`text-xl sm:text-2xl font-extrabold tracking-tight ${myOverdueTasks.length > 0 ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
                       {myOverdueTasks.length}
                     </p>
                     {myOverdueTasks.length > 0 ? (
@@ -603,59 +603,59 @@ export default function DashboardPage() {
                     )}
                   </div>
                 </div>
-                <div className={`rounded-lg p-1.5 border ${myOverdueTasks.length > 0 ? "bg-red-500/10 text-red-600 border-red-500/20" : "bg-muted text-muted-foreground border-border"}`}>
-                  <AlertTriangle className="h-3.5 w-3.5" />
+                <div className={`rounded-xl p-2 border shadow-2xs ${myOverdueTasks.length > 0 ? "bg-red-500/10 text-red-600 border-red-500/20" : "bg-muted text-muted-foreground border-border"}`}>
+                  <AlertTriangle className="h-4 w-4" />
                 </div>
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground truncate">
-                {myProdTasks.length} tasks assigned to you in production
+              <p className="mt-1 text-[10.5px] text-muted-foreground truncate">
+                <span className="font-semibold text-foreground/80">{myProdTasks.length}</span> tasks assigned to you in production
               </p>
             </CardContent>
           </Card>
 
           {/* KPI 3: Operational Velocity */}
-          <Card className="border-border/60 bg-card/90 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden">
+          <Card className="border-border/60 bg-card/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-400" />
-            <CardContent className="p-2.5 sm:p-3">
+            <CardContent className="p-3 sm:p-3.5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Operational Velocity</p>
                   <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <p className="text-lg sm:text-xl font-extrabold tracking-tight">{taskStatusData.completionRate}%</p>
+                    <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">{taskStatusData.completionRate}%</p>
                     <span className="inline-flex items-center text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                       <TrendingUp className="h-3 w-3 mr-0.5" /> High
                     </span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-600 border border-emerald-500/20">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                <div className="rounded-xl bg-emerald-500/10 p-2 text-emerald-600 border border-emerald-500/20 shadow-2xs">
+                  <CheckCircle2 className="h-4 w-4" />
                 </div>
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground truncate">
-                {taskStatusData.done} done of {taskStatusData.total} total · {taskStatusData.active} in-flight
+              <p className="mt-1 text-[10.5px] text-muted-foreground truncate">
+                <span className="font-semibold text-foreground/80">{taskStatusData.done}</span> done of {taskStatusData.total} · {taskStatusData.active} in-flight
               </p>
             </CardContent>
           </Card>
 
           {/* KPI 4: Staff & Attendance */}
-          <Card className="border-border/60 bg-card/90 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden">
+          <Card className="border-border/60 bg-card/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-purple-500 to-pink-500" />
-            <CardContent className="p-2.5 sm:p-3">
+            <CardContent className="p-3 sm:p-3.5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Staff &amp; Attendance</p>
                   <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <p className="text-lg sm:text-xl font-extrabold tracking-tight">
+                    <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
                       {adminData?.kpis?.active ?? (attendance?.summary?.total_employees ?? "11")}
                     </p>
                     <span className="text-[10px] text-muted-foreground">Active Staff</span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-purple-500/10 p-1.5 text-purple-600 border border-purple-500/20">
-                  <Users className="h-3.5 w-3.5" />
+                <div className="rounded-xl bg-purple-500/10 p-2 text-purple-600 border border-purple-500/20 shadow-2xs">
+                  <Users className="h-4 w-4" />
                 </div>
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground truncate">
+              <p className="mt-1 text-[10.5px] text-muted-foreground truncate">
                 {attendance?.summary?.attendance_rate !== undefined
                   ? `${toNum(attendance.summary.attendance_rate).toFixed(1)}% presence today`
                   : "All departments operational"}
@@ -664,45 +664,45 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* ── DEFAULT TAB: ANALYTICS & EXECUTIVE INTELLIGENCE (Full Viewport Fit) ── */}
+        {/* ── DEFAULT TAB: ANALYTICS & EXECUTIVE INTELLIGENCE (Fluid Responsive Fit) ── */}
         {tab === "analytics" && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+          <div className="flex-1 flex flex-col gap-3.5">
             {/* Top Grid: Attendance Area Chart (8 cols) + Service Revenue Mix (4 cols) */}
-            <div className="grid gap-2.5 grid-cols-1 lg:grid-cols-12 flex-[1.1] min-h-0 items-stretch">
+            <div className="grid gap-3.5 grid-cols-1 lg:grid-cols-12 items-stretch">
 
               {/* Chart 1: Attendance Trend & Logged Hours */}
-              <Card className="lg:col-span-8 border-border/60 shadow-2xs flex flex-col justify-between overflow-hidden">
-                <CardHeader className="py-1.5 px-3.5 border-b bg-card/50 flex flex-row items-center justify-between shrink-0">
+              <Card className="lg:col-span-7 xl:col-span-8 border-border/60 bg-card/90 shadow-xs flex flex-col justify-between overflow-hidden">
+                <CardHeader className="py-2.5 px-4 border-b border-border/50 bg-muted/20 flex flex-row items-center justify-between shrink-0">
                   <div>
-                    <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none">
-                      <Activity className="h-3.5 w-3.5 text-blue-500" />
+                    <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none text-foreground">
+                      <Activity className="h-4 w-4 text-blue-500" />
                       Attendance &amp; Hours Trend
                     </CardTitle>
-                    <CardDescription className="text-[10px] mt-0.5">
+                    <CardDescription className="text-[10.5px] mt-0.5">
                       Monthly presence percentage vs. average logged work hours
                     </CardDescription>
                   </div>
-                  <Badge variant="outline" className="text-[9px] font-semibold py-0">
+                  <Badge variant="outline" className="text-[10px] font-semibold py-0.5">
                     {formatPeriod(months)}
                   </Badge>
                 </CardHeader>
-                <CardContent className="pt-2 px-3 pb-1 flex-1 min-h-0">
-                  <div className="h-full w-full min-h-[140px]">
+                <CardContent className="pt-3 px-3 pb-2 flex-1">
+                  <div className="h-[250px] sm:h-[270px] xl:h-[290px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={attendanceTrends} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                      <AreaChart data={attendanceTrends} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
                         <defs>
                           <linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
                             <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                        <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                         <XAxis dataKey="month" tick={{ fontSize: 10 }} />
                         <YAxis yAxisId="left" domain={[0, 100]} tick={{ fontSize: 10 }} />
                         <YAxis yAxisId="right" orientation="right" domain={[0, 12]} tick={{ fontSize: 10 }} />
-                        <Tooltip contentStyle={{ fontSize: '11px', borderRadius: '8px' }} />
-                        <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Area yAxisId="left" type="monotone" dataKey="attendance_rate" stroke="#3b82f6" strokeWidth={2} fill="url(#attendanceFill)" name="Attendance %" />
+                        <Tooltip contentStyle={{ fontSize: '11px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                        <Legend wrapperStyle={{ fontSize: '10.5px', paddingTop: '4px' }} />
+                        <Area yAxisId="left" type="monotone" dataKey="attendance_rate" stroke="#3b82f6" strokeWidth={2.5} fill="url(#attendanceFill)" name="Attendance %" />
                         <Bar yAxisId="right" dataKey="average_hours" fill="#10b981" name="Avg Hours" radius={[3, 3, 0, 0]} />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -711,30 +711,30 @@ export default function DashboardPage() {
               </Card>
 
               {/* Chart 2: Service Revenue Breakdown (Clean Donut + Side Legend, No Overlap!) */}
-              <Card className="lg:col-span-4 border-border/60 shadow-2xs flex flex-col justify-between overflow-hidden">
-                <CardHeader className="py-1.5 px-3.5 border-b bg-card/50 flex flex-row items-center justify-between shrink-0">
+              <Card className="lg:col-span-5 xl:col-span-4 border-border/60 bg-card/90 shadow-xs flex flex-col justify-between overflow-hidden">
+                <CardHeader className="py-2.5 px-4 border-b border-border/50 bg-muted/20 flex flex-row items-center justify-between shrink-0">
                   <div>
-                    <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none">
-                      <PieChartIcon className="h-3.5 w-3.5 text-emerald-500" />
+                    <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none text-foreground">
+                      <PieChartIcon className="h-4 w-4 text-emerald-500" />
                       Service Revenue Mix
                     </CardTitle>
-                    <CardDescription className="text-[10px] mt-0.5">
+                    <CardDescription className="text-[10.5px] mt-0.5">
                       Distribution across active packages
                     </CardDescription>
                   </div>
-                  <Badge variant="outline" className="text-[9px] py-0">
+                  <Badge variant="outline" className="text-[10px] py-0.5 font-semibold">
                     {bundles.length} bundles
                   </Badge>
                 </CardHeader>
-                <CardContent className="p-2 flex-1 min-h-0 flex items-center justify-between gap-3">
+                <CardContent className="p-3 flex-1 flex flex-col justify-center">
                   {serviceBreakdown.length === 0 ? (
-                    <div className="flex items-center justify-center h-full w-full text-xs text-muted-foreground">
+                    <div className="flex items-center justify-center h-[240px] text-xs text-muted-foreground">
                       No service breakdown available.
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between w-full h-full gap-2">
+                    <div className="flex flex-col sm:flex-row items-center justify-between w-full h-full min-h-[250px] sm:min-h-[270px] xl:min-h-[290px] gap-3">
                       {/* Donut Chart without overlapping outer labels */}
-                      <div className="w-[45%] h-full min-h-[130px]">
+                      <div className="w-full sm:w-[48%] h-[180px] sm:h-full">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie
@@ -751,26 +751,26 @@ export default function DashboardPage() {
                             </Pie>
                             <Tooltip
                               formatter={(v: number) => formatCurrency(toNum(v))}
-                              contentStyle={{ fontSize: '11px', borderRadius: '8px' }}
+                              contentStyle={{ fontSize: '11px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                             />
                           </PieChart>
                         </ResponsiveContainer>
                       </div>
 
                       {/* Clean Side Legend with formatted currency & percentages */}
-                      <div className="w-[55%] flex flex-col justify-center space-y-1 pr-1">
-                        {serviceBreakdown.slice(0, 4).map((s, i) => (
-                          <div key={s.name} className="flex items-center justify-between text-xs gap-1.5">
+                      <div className="w-full sm:w-[52%] flex flex-col justify-center space-y-1.5 pr-1">
+                        {serviceBreakdown.slice(0, 5).map((s, i) => (
+                          <div key={s.name} className="flex items-center justify-between text-xs gap-2 p-1.5 rounded-lg bg-muted/20 border border-border/30 hover:bg-muted/40 transition-colors">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className="h-2 w-2 rounded-full flex-shrink-0"
                                 style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
                               />
-                              <span className="truncate font-medium text-foreground text-[10px]">{s.name}</span>
+                              <span className="truncate font-medium text-foreground text-[10.5px]">{s.name}</span>
                             </div>
-                            <div className="flex items-center gap-1 flex-shrink-0 text-[10px]">
+                            <div className="flex items-center gap-1.5 flex-shrink-0 text-[10.5px]">
                               <span className="font-bold text-foreground">{s.pct}%</span>
-                              <span className="text-muted-foreground hidden sm:inline">({formatCurrency(s.revenue)})</span>
+                              <span className="text-muted-foreground">({formatCurrency(s.revenue)})</span>
                             </div>
                           </div>
                         ))}
@@ -783,33 +783,33 @@ export default function DashboardPage() {
             </div>
 
             {/* Bottom Grid: Department Attendance (4 cols) + Task Distribution (4 cols) + Top Clients (4 cols) */}
-            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 lg:grid-cols-12 flex-1 min-h-0 items-stretch">
+            <div className="grid gap-3.5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch">
 
               {/* Chart 3: Department Attendance */}
-              <Card className="lg:col-span-4 border-border/60 shadow-2xs flex flex-col justify-between overflow-hidden">
-                <CardHeader className="py-1.5 px-3 border-b bg-card/50 shrink-0">
-                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none">
-                    <Users className="h-3.5 w-3.5 text-purple-500" />
+              <Card className="border-border/60 bg-card/90 shadow-xs flex flex-col justify-between overflow-hidden">
+                <CardHeader className="py-2 px-3.5 border-b border-border/50 bg-muted/20 shrink-0">
+                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none text-foreground">
+                    <Users className="h-4 w-4 text-purple-500" />
                     Department Presence
                   </CardTitle>
                   <CardDescription className="text-[10px] mt-0.5">
                     Average presence rate by department
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-2 flex-1 min-h-0">
+                <CardContent className="p-3 flex-1">
                   {departmentAttendance.length === 0 ? (
-                    <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
+                    <div className="flex items-center justify-center h-[200px] text-xs text-muted-foreground">
                       No department records found.
                     </div>
                   ) : (
-                    <div className="h-full w-full min-h-[120px]">
+                    <div className="h-[210px] w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={departmentAttendance} layout="vertical" margin={{ left: 5, right: 10, top: 0, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                        <BarChart data={departmentAttendance} layout="vertical" margin={{ left: 5, right: 15, top: 4, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                           <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 9 }} />
-                          <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 9 }} />
+                          <YAxis type="category" dataKey="name" width={85} tick={{ fontSize: 9 }} />
                           <Tooltip formatter={(v: number) => `${toNum(v).toFixed(1)}%`} contentStyle={{ fontSize: '11px', borderRadius: '8px' }} />
-                          <Bar dataKey="attendance" fill="#10b981" radius={[0, 3, 3, 0]} />
+                          <Bar dataKey="attendance" fill="#10b981" radius={[0, 4, 4, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -818,25 +818,25 @@ export default function DashboardPage() {
               </Card>
 
               {/* Chart 4: Task Distribution */}
-              <Card className="lg:col-span-4 border-border/60 shadow-2xs flex flex-col justify-between overflow-hidden">
-                <CardHeader className="py-1.5 px-3 border-b bg-card/50 shrink-0">
-                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none">
-                    <Briefcase className="h-3.5 w-3.5 text-indigo-500" />
+              <Card className="border-border/60 bg-card/90 shadow-xs flex flex-col justify-between overflow-hidden">
+                <CardHeader className="py-2 px-3.5 border-b border-border/50 bg-muted/20 shrink-0">
+                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none text-foreground">
+                    <Briefcase className="h-4 w-4 text-indigo-500" />
                     Task Status Distribution
                   </CardTitle>
                   <CardDescription className="text-[10px] mt-0.5">
                     Across all {taskStatusData.total} company tasks
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-2 flex-1 min-h-0 flex flex-col justify-between">
-                  <div className="flex-1 min-h-[95px] w-full">
+                <CardContent className="p-3 flex-1 flex flex-col justify-between">
+                  <div className="h-[165px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={taskStatusData.chart} margin={{ top: 2, right: 5, left: -25, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                        <XAxis dataKey="name" tick={{ fontSize: 9 }} />
-                        <YAxis tick={{ fontSize: 9 }} />
+                      <BarChart data={taskStatusData.chart} margin={{ top: 4, right: 8, left: -25, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                        <XAxis dataKey="name" tick={{ fontSize: 9.5 }} />
+                        <YAxis tick={{ fontSize: 9.5 }} />
                         <Tooltip contentStyle={{ fontSize: '11px', borderRadius: '8px' }} />
-                        <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+                        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                           {taskStatusData.chart.map((_, i) => (
                             <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                           ))}
@@ -845,46 +845,46 @@ export default function DashboardPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap gap-1 text-[10px] shrink-0">
-                    <Badge variant="secondary" className="text-[9px] py-0 px-1.5">Done: {taskStatusData.done}</Badge>
-                    <Badge variant="secondary" className="text-[9px] py-0 px-1.5">Active: {taskStatusData.active}</Badge>
-                    <Badge variant="secondary" className="text-[9px] py-0 px-1.5">Pending: {taskStatusData.pending}</Badge>
-                    <Badge variant="destructive" className="text-[9px] py-0 px-1.5">Overdue: {taskStatusData.overdue}</Badge>
+                  <div className="mt-2 pt-2 border-t border-border/40 flex flex-wrap gap-1 text-[10px] shrink-0">
+                    <Badge variant="secondary" className="text-[9.5px] py-0 px-2 font-medium">Done: {taskStatusData.done}</Badge>
+                    <Badge variant="secondary" className="text-[9.5px] py-0 px-2 font-medium">Active: {taskStatusData.active}</Badge>
+                    <Badge variant="secondary" className="text-[9.5px] py-0 px-2 font-medium">Pending: {taskStatusData.pending}</Badge>
+                    <Badge variant="destructive" className="text-[9.5px] py-0 px-2 font-medium">Overdue: {taskStatusData.overdue}</Badge>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Leaderboard: Top Clients by Value */}
-              <Card className="lg:col-span-4 border-border/60 shadow-2xs flex flex-col justify-between overflow-hidden">
-                <CardHeader className="py-1.5 px-3 border-b bg-card/50 shrink-0">
-                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none">
-                    <Flame className="h-3.5 w-3.5 text-amber-500" />
+              <Card className="md:col-span-2 lg:col-span-1 border-border/60 bg-card/90 shadow-xs flex flex-col justify-between overflow-hidden">
+                <CardHeader className="py-2 px-3.5 border-b border-border/50 bg-muted/20 shrink-0">
+                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5 leading-none text-foreground">
+                    <Flame className="h-4 w-4 text-amber-500" />
                     Top Clients Leaderboard
                   </CardTitle>
                   <CardDescription className="text-[10px] mt-0.5">
                     Highest value active contract packages
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-2 space-y-1.5 flex-1 min-h-0 flex flex-col justify-around">
+                <CardContent className="p-2.5 space-y-2 flex-1 flex flex-col justify-around">
                   {topClients.length === 0 ? (
-                    <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
+                    <div className="flex items-center justify-center h-[200px] text-xs text-muted-foreground">
                       No client accounts active.
                     </div>
                   ) : (
                     topClients.map((client, i) => (
-                      <div key={client.name} className="flex items-center justify-between rounded-md border p-1.5 text-xs hover:bg-muted/30 transition-colors">
+                      <div key={client.name} className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/15 p-2 text-xs hover:bg-muted/30 transition-colors">
                         <div className="flex items-center gap-2 min-w-0 pr-2">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary flex-shrink-0">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9.5px] font-bold text-primary flex-shrink-0">
                             #{i + 1}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-semibold text-[11px] truncate leading-tight">{client.name}</p>
-                            <p className="text-[9px] text-muted-foreground">{client.contracts} bundles</p>
+                            <p className="font-semibold text-[11px] truncate leading-tight text-foreground">{client.name}</p>
+                            <p className="text-[9.5px] text-muted-foreground">{client.contracts} active bundles</p>
                           </div>
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <p className="font-bold text-xs">{formatCurrency(client.revenue)}</p>
-                          <p className="text-[9px] text-muted-foreground">Overdue: {client.overdue}</p>
+                          <p className="font-bold text-xs text-foreground">{formatCurrency(client.revenue)}</p>
+                          <p className="text-[9.5px] text-muted-foreground">Overdue: <span className={client.overdue > 0 ? "text-red-500 font-semibold" : ""}>{client.overdue}</span></p>
                         </div>
                       </div>
                     ))
@@ -898,11 +898,11 @@ export default function DashboardPage() {
 
         {/* ── ACTION QUEUE TAB (Execution Center) ── */}
         {tab === "today" && (
-          <div className="grid gap-3 grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 items-stretch">
+          <div className="grid gap-3.5 grid-cols-1 lg:grid-cols-12 flex-1 items-stretch">
 
             {/* Left 7/12: Execution Engine */}
-            <div className="lg:col-span-7 xl:col-span-8 space-y-3 flex flex-col justify-between">
-              <Card className="border-border/60 shadow-2xs flex-1 flex flex-col justify-between">
+            <div className="lg:col-span-7 xl:col-span-8 space-y-3.5 flex flex-col">
+              <Card className="border-border/60 bg-card/90 shadow-xs flex-1 flex flex-col justify-between">
                 <CardHeader className="py-2 px-4 border-b bg-card/50 flex flex-row items-center justify-between shrink-0">
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-sm sm:text-base font-bold">Action Queue</CardTitle>
@@ -1159,7 +1159,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="pt-0.5 flex items-center justify-between text-[9px] text-muted-foreground shrink-0 border-t">
+        <div className="pt-2 pb-1 flex items-center justify-between text-[10px] text-muted-foreground shrink-0 border-t border-border/40 mt-auto">
           <span>Brand Growth Digital Agency · Operations Platform</span>
           <span>Last refreshed: {lastUpdated ? lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "just now"}</span>
         </div>

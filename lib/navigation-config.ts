@@ -20,6 +20,7 @@ import {
   Code2, FolderOpen, FlaskConical, TrendingUp, TrendingDown, Receipt, CreditCard, Tag, Wallet,
   Bell, PieChart, History,
   Sliders, LayoutTemplate, FileCheck, ShieldCheck,
+  LayoutGrid, BookOpen, CalendarDays,
 } from "lucide-react"
 
 export interface NavItem {
@@ -46,16 +47,12 @@ export const navigation: NavItem[] = [
     icon: Calendar,
     permissions: ["work.myday"],
   },
+  // ── OPERATIONS ────────────────────────────────────────────────────────
   {
-    title: "People / HR",
+    title: "Organization",
     href: "/people",
     icon: UserCheck,
-    children: [
-      { title: "Attendance",       href: "/people/attendance", icon: UserCheck,  permissions: ["attendance.view", "attendance.manage"] },
-      { title: "Leave Requests",   href: "/people/leave",      icon: Calendar,   permissions: ["leave.view", "leave.create", "leave.approve"] },
-      { title: "Holiday Calendar", href: "/people/holidays",   icon: Calendar,   permissions: ["leave.view", "holidays.manage"] },
-      { title: "Attendance Report",href: "/people/reports",    icon: BarChart3,  permissions: ["people.reports.view", "people.reports.export"] },
-    ],
+    permissions: ["attendance.view", "attendance.manage", "leave.view", "leave.create", "leave.approve", "holidays.manage", "people.reports.view"],
   },
   {
     title: "CRM",
@@ -75,24 +72,6 @@ export const navigation: NavItem[] = [
     ],
   },
   {
-    title: "Work / Delivery",
-    href: "/work",
-    icon: Briefcase,
-    children: [
-      { title: "Recycle Bin",  href: "/work/recycle-bin",icon: Trash2,       permissions: ["work.recycle-bin"] },
-    ],
-  },
-  {
-    title: "Training",
-    href: "/training",
-    icon: GraduationCap,
-    children: [
-      { title: "Training Programs",    href: "/training/programs",   icon: GraduationCap, permissions: ["training.view", "training.manage"] },
-      { title: "Consulting Sessions",  href: "/training/consulting", icon: Users,         permissions: ["training.consulting.view", "training.consulting.manage", "training.view"] },
-      { title: "Knowledge Share",      href: "/training/knowledge",  icon: FileText,      permissions: ["training.view", "training.knowledge.share"] },
-    ],
-  },
-  {
     title: "Contracts Manage",
     href: "/work/contracts",
     icon: Briefcase,
@@ -104,6 +83,13 @@ export const navigation: NavItem[] = [
     icon: ClipboardList,
     permissions: ["work.tasks.view", "work.tasks.create"],
   },
+  {
+    title: "Training",
+    href: "/training",
+    icon: GraduationCap,
+    permissions: ["training.view", "training.manage", "training.consulting.view", "training.knowledge.share"],
+  },
+  // ── MANAGEMENT ────────────────────────────────────────────────────────
   {
     title: "Finance",
     href: "/finance",
@@ -206,6 +192,17 @@ export const adminCategories: AdminCategory[] = [
       { title: "Knowledge Share KPI", href: "/admin/knowledge-settings", icon: GraduationCap, permissions: ["admin.knowledge.view", "admin.knowledge.manage"] },
     ],
   },
+  {
+    id: "recycle-bin",
+    title: "Recycle Bin",
+    shortTitle: "Bin",
+    icon: Trash2,
+    defaultHref: "/admin/recycle-bin",
+    permissions: ["work.recycle-bin"],
+    items: [
+      { title: "Recycle Bin", href: "/admin/recycle-bin", icon: Trash2, permissions: ["work.recycle-bin"] },
+    ],
+  },
 ]
 
 export const adminTopNavigation: NavItem[] = [
@@ -220,6 +217,7 @@ export const adminTopNavigation: NavItem[] = [
   { title: "Notifications",        href: "/admin/notifications",      icon: Bell,            permissions: ["admin.notifications.view", "admin.notifications.manage"] },
   { title: "Knowledge Share KPI",  href: "/admin/knowledge-settings", icon: GraduationCap,    permissions: ["admin.knowledge.view", "admin.knowledge.manage"] },
   { title: "Audit Log",            href: "/admin/audit",              icon: History,         permissions: ["admin.audit.view"] },
+  { title: "Recycle Bin",          href: "/admin/recycle-bin",        icon: Trash2,           permissions: ["work.recycle-bin"] },
 ]
 
 export const reportsTopNavigation: NavItem[] = [
@@ -266,6 +264,23 @@ export const contractsTopNavigation: NavItem[] = [
   { title: "Activity & Logs",        href: "/work/contracts/activity",     icon: Clock3,        permissions: ["work.contracts.view", "work.contracts.manage"] },
 ]
 
+export const peopleTopNavigation: NavItem[] = [
+  { title: "Organization Hub",  href: "/people",                     icon: LayoutGrid,    permissions: ["attendance.view", "leave.view", "people.reports.view"] },
+  { title: "Daily Attendance",  href: "/people/attendance",          icon: Clock3,        permissions: ["attendance.view"] },
+  { title: "Leave Requests",    href: "/people/leave",               icon: CalendarDays,  permissions: ["leave.view"] },
+  { title: "Holiday Calendar",  href: "/people/holidays",            icon: Calendar,      permissions: [] },
+  { title: "Monthly Register",  href: "/people/reports",             icon: ClipboardList, permissions: ["attendance.view", "people.reports.view"] },
+  { title: "Employee Report",   href: "/people/reports/employee",    icon: UserCheck,     permissions: ["attendance.view", "people.reports.view"] },
+  { title: "Department Report", href: "/people/reports/department",  icon: BarChart3,     permissions: ["attendance.view", "people.reports.view"] },
+]
+
+export const trainingTopNavigation: NavItem[] = [
+  { title: "Training Hub",        href: "/training",            icon: LayoutGrid,    permissions: ["training.view"] },
+  { title: "Programs & Courses",  href: "/training/programs",   icon: GraduationCap, permissions: ["training.view", "training.manage"] },
+  { title: "Consulting Sessions", href: "/training/consulting", icon: Users,         permissions: ["training.consulting.view", "training.consulting.manage", "training.view"] },
+  { title: "Knowledge Share",     href: "/training/knowledge",  icon: FileText,      permissions: ["training.view", "training.knowledge.share"] },
+]
+
 /** Direct/auxiliary routes not exposed in main sidebar dropdowns but fully protected by RBAC */
 export const auxiliaryWorkRoutes: NavItem[] = [
   { title: "Task Board",      href: "/work/contracts/task-board",      icon: ListChecks, permissions: ["work.tasks.view", "work.tasks.manage"] },
@@ -296,5 +311,8 @@ export const ROUTE_PERMISSION_MAP = buildRoutePermissionMap([
   ...adminTopNavigation,
   ...reportsTopNavigation,
   ...financeTopNavigation,
+  ...peopleTopNavigation,
+  ...trainingTopNavigation,
   ...auxiliaryWorkRoutes,
 ])
+

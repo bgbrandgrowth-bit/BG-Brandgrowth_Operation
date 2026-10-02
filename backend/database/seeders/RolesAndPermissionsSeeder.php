@@ -16,6 +16,15 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         $hasRoleColorColumn = Schema::hasColumn('roles', 'color');
 
+        // Delete obsolete permissions
+        Permission::whereIn('module', ['studio', 'dev-ai', 'insights', 'it-support'])->delete();
+        Permission::whereIn('slug', [
+            'work.strategy.view',
+            'work.strategy.manage',
+            'work.approve',
+            'admin.hr-dashboard.view'
+        ])->delete();
+
         // Create Permissions
         $permissions = [
             // ── Dashboard ────────────────────────────────────────────────────
@@ -53,34 +62,24 @@ class RolesAndPermissionsSeeder extends Seeder
 
             // ── Work / Delivery ───────────────────────────────────────────────
             ['name' => 'Access My Day',                          'slug' => 'work.myday',                    'module' => 'work'],
-            ['name' => 'View Work Contracts  [/work/contracts]', 'slug' => 'work.contracts.view',          'module' => 'work'],
-            ['name' => 'Manage Work Contracts  [/work/contracts]','slug' => 'work.contracts.manage',       'module' => 'work'],
+            ['name' => 'View Work Contracts',                    'slug' => 'work.contracts.view',          'module' => 'work'],
+            ['name' => 'Manage Work Contracts',                  'slug' => 'work.contracts.manage',        'module' => 'work'],
+            ['name' => 'View Contract Milestones',               'slug' => 'work.milestones.view',         'module' => 'work'],
+            ['name' => 'Manage Contract Milestones',             'slug' => 'work.milestones.manage',       'module' => 'work'],
+            ['name' => 'View Request Inbox',                     'slug' => 'work.inbox.view',              'module' => 'work'],
+            ['name' => 'Manage Request Inbox',                   'slug' => 'work.inbox.manage',            'module' => 'work'],
             ['name' => 'View Projects',                          'slug' => 'work.projects.view',            'module' => 'work'],
             ['name' => 'Create Projects',                        'slug' => 'work.projects.create',          'module' => 'work'],
             ['name' => 'Manage Projects',                        'slug' => 'work.projects.manage',          'module' => 'work'],
-            ['name' => 'View Tasks  [/work/my-work & boards]',   'slug' => 'work.tasks.view',               'module' => 'work'],
-            ['name' => 'Create Tasks  [/work/my-work access]',   'slug' => 'work.tasks.create',             'module' => 'work'],
+            ['name' => 'View Tasks',                             'slug' => 'work.tasks.view',               'module' => 'work'],
+            ['name' => 'Create Tasks',                           'slug' => 'work.tasks.create',             'module' => 'work'],
             ['name' => 'Manage Tasks',                           'slug' => 'work.tasks.manage',             'module' => 'work'],
             ['name' => 'Delete Tasks',                           'slug' => 'work.tasks.delete',             'module' => 'work'],
-            ['name' => 'View Deliverables  [/work/deliverables]','slug' => 'work.deliver.view',             'module' => 'work'],
-            ['name' => 'Manage Deliverables  [/work/deliverables]','slug' => 'work.deliver.manage',         'module' => 'work'],
-            ['name' => 'Approve Deliverables  [/work/approvals]','slug' => 'work.approve',                  'module' => 'work'],
-            ['name' => 'Access Recycle Bin',                     'slug' => 'work.recycle-bin',              'module' => 'work'],
-            ['name' => 'View Ops Strategy  [/work/strategy]',    'slug' => 'work.strategy.view',            'module' => 'work'],
-            ['name' => 'Manage Ops Strategy  [/work/strategy]',  'slug' => 'work.strategy.manage',          'module' => 'work'],
-
-            // ── Content Studio ─────────────────────────────────────────────────
-            ['name' => 'View Content',              'slug' => 'studio.view',                   'module' => 'studio'],
-            ['name' => 'Create Content',            'slug' => 'studio.create',                 'module' => 'studio'],
-            ['name' => 'Manage Content',            'slug' => 'studio.manage',                 'module' => 'studio'],
-            ['name' => 'Publish Content',           'slug' => 'studio.publish',                'module' => 'studio'],
-            ['name' => 'Delete Content',            'slug' => 'studio.delete',                 'module' => 'studio'],
-            ['name' => 'View Video Productions',    'slug' => 'studio.productions.view',       'module' => 'studio'],
-            ['name' => 'Manage Video Productions',  'slug' => 'studio.productions.manage',     'module' => 'studio'],
-            ['name' => 'View Studio Analytics',     'slug' => 'studio.analytics.view',         'module' => 'studio'],
-            ['name' => 'Access Script Lab',         'slug' => 'studio.script-lab',             'module' => 'studio'],
-            ['name' => 'Manage Studio Calendar',    'slug' => 'studio.calendar.manage',        'module' => 'studio'],
-            ['name' => 'Manage Studio Assets',      'slug' => 'studio.assets.manage',          'module' => 'studio'],
+            ['name' => 'View Deliverables',                      'slug' => 'work.deliver.view',             'module' => 'work'],
+            ['name' => 'Manage Deliverables',                    'slug' => 'work.deliver.manage',           'module' => 'work'],
+            ['name' => 'Access Task Comments',                   'slug' => 'work.comments',                 'module' => 'work'],
+            ['name' => 'Log & View Time on Tasks',               'slug' => 'work.timelogs',                 'module' => 'work'],
+            ['name' => 'Upload & View Attachments',              'slug' => 'work.attachments',              'module' => 'work'],
 
             // ── Training ──────────────────────────────────────────────────────
             ['name' => 'View Training',             'slug' => 'training.view',                 'module' => 'training'],
@@ -91,13 +90,23 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'Manage Consulting Sessions','slug' => 'training.consulting.manage',    'module' => 'training'],
 
             // ── Finance ───────────────────────────────────────────────────────
-            ['name' => 'View Finance Dashboard  [/finance/dashboard]', 'slug' => 'finance.dashboard.view',   'module' => 'finance'],
-            ['name' => 'View Income  [/finance/income]',               'slug' => 'finance.income.view',       'module' => 'finance'],
-            ['name' => 'View Expenses & Payroll  [/finance/expenses]', 'slug' => 'finance.expense.view',      'module' => 'finance'],
-            ['name' => 'View Receivables  [/finance/receivables]',     'slug' => 'finance.receivables.view',  'module' => 'finance'],
-            ['name' => 'View Payables  [/finance/payables]',           'slug' => 'finance.payables.view',     'module' => 'finance'],
-            ['name' => 'Manage Finance Categories',                    'slug' => 'finance.categories.manage', 'module' => 'finance'],
-            ['name' => 'View Monthly Finance Reports  [/finance/reports]','slug' => 'finance.reports.view',  'module' => 'finance'],
+            ['name' => 'View Finance Dashboard',    'slug' => 'finance.dashboard.view',        'module' => 'finance'],
+            ['name' => 'View Income',               'slug' => 'finance.income.view',           'module' => 'finance'],
+            ['name' => 'Create Income',             'slug' => 'finance.income.create',         'module' => 'finance'],
+            ['name' => 'Edit Income',               'slug' => 'finance.income.edit',           'module' => 'finance'],
+            ['name' => 'Delete Income',             'slug' => 'finance.income.delete',         'module' => 'finance'],
+            ['name' => 'View Expenses & Payroll',   'slug' => 'finance.expense.view',          'module' => 'finance'],
+            ['name' => 'Create Expense',            'slug' => 'finance.expense.create',        'module' => 'finance'],
+            ['name' => 'Edit Expense',              'slug' => 'finance.expense.edit',          'module' => 'finance'],
+            ['name' => 'Delete Expense',            'slug' => 'finance.expense.delete',        'module' => 'finance'],
+            ['name' => 'View Receivables',          'slug' => 'finance.receivables.view',      'module' => 'finance'],
+            ['name' => 'View Payables',             'slug' => 'finance.payables.view',         'module' => 'finance'],
+            ['name' => 'Manage Payables',           'slug' => 'finance.payables.edit',         'module' => 'finance'],
+            ['name' => 'Manage Finance Categories', 'slug' => 'finance.categories.manage',      'module' => 'finance'],
+            ['name' => 'View Finance Reports',      'slug' => 'finance.reports.view',           'module' => 'finance'],
+            ['name' => 'Generate Finance Reports',  'slug' => 'finance.reports.generate',       'module' => 'finance'],
+            ['name' => 'Finalize Finance Reports',  'slug' => 'finance.reports.finalize',       'module' => 'finance'],
+            ['name' => 'Approve Finance Reports',   'slug' => 'finance.reports.approve',        'module' => 'finance'],
 
             // ── Reports ───────────────────────────────────────────────────────
             ['name' => 'View Reports',              'slug' => 'reports.view',                  'module' => 'reports'],
@@ -107,49 +116,35 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'View Ops Reports',          'slug' => 'reports.ops.view',              'module' => 'reports'],
             ['name' => 'View Director Reports',     'slug' => 'reports.director.view',         'module' => 'reports'],
 
-            // ── Insights ──────────────────────────────────────────────────────
-            ['name' => 'View Insights & Analytics', 'slug' => 'insights.view',                'module' => 'insights'],
-
-            // ── IT Support ────────────────────────────────────────────────────
-            ['name' => 'View IT Support',           'slug' => 'it-support.view',              'module' => 'it-support'],
-            ['name' => 'Manage IT Support Plan',    'slug' => 'it-support.manage',            'module' => 'it-support'],
-
-            // ── Dev-AI ────────────────────────────────────────────────────────
-            ['name' => 'View Dev-AI Module',        'slug' => 'dev-ai.view',                  'module' => 'dev-ai'],
-            ['name' => 'View Dev-AI Projects',      'slug' => 'dev-ai.projects.view',         'module' => 'dev-ai'],
-            ['name' => 'Manage Dev-AI Projects',    'slug' => 'dev-ai.projects.manage',       'module' => 'dev-ai'],
-            ['name' => 'View Dev-AI Tasks',         'slug' => 'dev-ai.tasks.view',            'module' => 'dev-ai'],
-            ['name' => 'Manage Dev-AI Tasks',       'slug' => 'dev-ai.tasks.manage',          'module' => 'dev-ai'],
-            ['name' => 'Access AI Lab',             'slug' => 'dev-ai.lab',                   'module' => 'dev-ai'],
-            ['name' => 'Access Research Lab',       'slug' => 'dev-ai.research',              'module' => 'dev-ai'],
-
             // ── Admin ─────────────────────────────────────────────────────────
             ['name' => 'View Settings',             'slug' => 'admin.settings.view',           'module' => 'admin'],
             ['name' => 'Manage Settings',           'slug' => 'admin.settings.manage',         'module' => 'admin'],
             ['name' => 'View Audit Log',            'slug' => 'admin.audit.view',              'module' => 'admin'],
-            ['name' => 'View Admin Contracts',      'slug' => 'admin.contracts.view',          'module' => 'admin'],
-            ['name' => 'Manage Admin Contracts',    'slug' => 'admin.contracts.manage',        'module' => 'admin'],
+            ['name' => 'View Staff Contracts',      'slug' => 'admin.contracts.view',          'module' => 'admin'],
+            ['name' => 'Manage Staff Contracts',    'slug' => 'admin.contracts.manage',        'module' => 'admin'],
             ['name' => 'View Service Catalog',      'slug' => 'admin.services.view',           'module' => 'admin'],
             ['name' => 'Manage Service Catalog',    'slug' => 'admin.services.manage',         'module' => 'admin'],
-            ['name' => 'Manage Notifications',      'slug' => 'admin.notifications.manage',    'module' => 'admin'],
-            ['name' => 'Manage Reminders',          'slug' => 'admin.reminders.manage',        'module' => 'admin'],
-            ['name' => 'Manage Knowledge KPI',      'slug' => 'admin.knowledge.manage',        'module' => 'admin'],
-            ['name' => 'Manage Task Templates',     'slug' => 'admin.templates.manage',        'module' => 'admin'],
-            ['name' => 'View Admin Notifications',  'slug' => 'admin.notifications.view',      'module' => 'admin'],
-            ['name' => 'View Admin Reminders',      'slug' => 'admin.reminders.view',          'module' => 'admin'],
-            ['name' => 'View Admin Knowledge KPI',  'slug' => 'admin.knowledge.view',          'module' => 'admin'],
-            ['name' => 'View Admin Task Templates', 'slug' => 'admin.templates.view',          'module' => 'admin'],
             ['name' => 'View Credit Catalogue',     'slug' => 'admin.credit.view',             'module' => 'admin'],
             ['name' => 'Manage Credit Catalogue',   'slug' => 'admin.credit.manage',           'module' => 'admin'],
-            ['name' => 'View HR Dashboard',         'slug' => 'admin.hr-dashboard.view',       'module' => 'admin'],
-            // ── Work: sub-features ────────────────────────────────────────────
-            ['name' => 'View Contract Milestones  [/work/contracts]',  'slug' => 'work.milestones.view',   'module' => 'work'],
-            ['name' => 'Manage Contract Milestones  [/work/contracts]','slug' => 'work.milestones.manage', 'module' => 'work'],
-            ['name' => 'Access Task Comments',                         'slug' => 'work.comments',          'module' => 'work'],
-            ['name' => 'Log & View Time on Tasks',                     'slug' => 'work.timelogs',          'module' => 'work'],
-            ['name' => 'Upload & View Attachments',                    'slug' => 'work.attachments',       'module' => 'work'],
-            ['name' => 'View Request Inbox  [/work/contracts/inbox]',  'slug' => 'work.inbox.view',        'module' => 'work'],
-            ['name' => 'Manage Request Inbox  [/work/contracts/inbox]','slug' => 'work.inbox.manage',      'module' => 'work'],
+            ['name' => 'View Notification Center',  'slug' => 'admin.notifications.view',      'module' => 'admin'],
+            ['name' => 'Manage Notifications',      'slug' => 'admin.notifications.manage',    'module' => 'admin'],
+            ['name' => 'View Reminders & SLA',      'slug' => 'admin.reminders.view',          'module' => 'admin'],
+            ['name' => 'Manage Reminders',          'slug' => 'admin.reminders.manage',        'module' => 'admin'],
+            ['name' => 'View Task Templates',       'slug' => 'admin.templates.view',          'module' => 'admin'],
+            ['name' => 'Manage Task Templates',     'slug' => 'admin.templates.manage',        'module' => 'admin'],
+            ['name' => 'View Knowledge KPI',        'slug' => 'admin.knowledge.view',          'module' => 'admin'],
+            ['name' => 'Manage Knowledge KPI',      'slug' => 'admin.knowledge.manage',        'module' => 'admin'],
+            ['name' => 'Access Recycle Bin',        'slug' => 'work.recycle-bin',              'module' => 'admin'],
+            ['name' => 'View Roles',                'slug' => 'admin.roles.view',              'module' => 'admin'],
+            ['name' => 'Create Roles',              'slug' => 'admin.roles.create',            'module' => 'admin'],
+            ['name' => 'Update Roles',              'slug' => 'admin.roles.update',            'module' => 'admin'],
+            ['name' => 'Delete Roles',              'slug' => 'admin.roles.delete',            'module' => 'admin'],
+            ['name' => 'Assign Permissions to Roles','slug' => 'admin.roles.assign-permissions','module' => 'admin'],
+            ['name' => 'Duplicate Roles',           'slug' => 'admin.roles.duplicate',         'module' => 'admin'],
+            ['name' => 'Create Permissions',        'slug' => 'admin.permissions.create',      'module' => 'admin'],
+            ['name' => 'Update Permissions',        'slug' => 'admin.permissions.update',      'module' => 'admin'],
+            ['name' => 'Delete Permissions',        'slug' => 'admin.permissions.delete',      'module' => 'admin'],
+            ['name' => 'Sync Permissions',          'slug' => 'admin.permissions.sync',        'module' => 'admin'],
 
             // ── Client Portal (portal users only) ─────────────────────────────
             ['name' => 'View Portal Dashboard',     'slug' => 'portal.dashboard.view',         'module' => 'client_portal'],
@@ -207,7 +202,7 @@ class RolesAndPermissionsSeeder extends Seeder
         ]);
 
         // ── Admin: all permissions ────────────────────────────────────────
-        $adminRole->permissions()->syncWithoutDetaching(Permission::pluck('id'));
+        $adminRole->permissions()->sync(Permission::pluck('id'));
 
         // ── Manager permissions ───────────────────────────────────────────
         $managerPermissions = Permission::whereIn('slug', [
@@ -228,38 +223,23 @@ class RolesAndPermissionsSeeder extends Seeder
             // work
             'work.myday',
             'work.contracts.view', 'work.contracts.manage',
+            'work.milestones.view', 'work.milestones.manage',
+            'work.inbox.view', 'work.inbox.manage',
             'work.projects.view', 'work.projects.create', 'work.projects.manage',
             'work.tasks.view',    'work.tasks.create',    'work.tasks.manage', 'work.tasks.delete',
             'work.deliver.view',  'work.deliver.manage',
-            'work.approve',
-            'work.recycle-bin',
-            'work.strategy.view', 'work.strategy.manage',
-            'work.milestones.view', 'work.milestones.manage',
             'work.comments', 'work.timelogs', 'work.attachments',
-            'work.inbox.view', 'work.inbox.manage',
             // finance
             'finance.dashboard.view',
             'finance.income.view', 'finance.expense.view',
             'finance.receivables.view', 'finance.payables.view',
             'finance.categories.manage', 'finance.reports.view',
-            // studio
-            'studio.view', 'studio.create', 'studio.manage', 'studio.publish', 'studio.delete',
-            'studio.productions.view', 'studio.productions.manage',
-            'studio.analytics.view', 'studio.script-lab',
-            'studio.calendar.manage', 'studio.assets.manage',
             // training
             'training.view', 'training.manage', 'training.knowledge.share',
             'training.enroll', 'training.consulting.view', 'training.consulting.manage',
             // reports
             'reports.view', 'reports.export',
             'reports.team.view', 'reports.approve', 'reports.ops.view', 'reports.director.view',
-            // insights
-            'insights.view',
-            // it-support
-            'it-support.view', 'it-support.manage',
-            // dev-ai
-            'dev-ai.view', 'dev-ai.projects.view', 'dev-ai.projects.manage',
-            'dev-ai.tasks.view', 'dev-ai.tasks.manage', 'dev-ai.lab', 'dev-ai.research',
             // admin (limited)
             'admin.contracts.view', 'admin.contracts.manage',
             'admin.services.view',
@@ -271,9 +251,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'admin.knowledge.manage',
             'admin.templates.manage',
             'admin.credit.view', 'admin.credit.manage',
-            'admin.hr-dashboard.view',
+            'work.recycle-bin',
         ])->pluck('id');
-        $managerRole->permissions()->syncWithoutDetaching($managerPermissions);
+        $managerRole->permissions()->sync($managerPermissions);
 
         // ── Employee permissions ──────────────────────────────────────────────
         $employeePermissions = Permission::whereIn('slug', [
@@ -288,37 +268,27 @@ class RolesAndPermissionsSeeder extends Seeder
             // work
             'work.myday',
             'work.contracts.view',
+            'work.milestones.view',
+            'work.inbox.view',
             'work.projects.view',
             'work.tasks.view', 'work.tasks.create',
             'work.deliver.view',
-            'work.strategy.view',
-            'work.milestones.view',
             'work.comments', 'work.timelogs', 'work.attachments',
-            'work.inbox.view',
             // finance (read only)
             'finance.dashboard.view',
             'finance.income.view', 'finance.expense.view',
             'finance.reports.view',
-            // studio
-            'studio.view', 'studio.create',
-            'studio.productions.view', 'studio.analytics.view',
             // training
             'training.view', 'training.knowledge.share',
             'training.enroll', 'training.consulting.view',
             // reports
             'reports.view',
-            // insights
-            'insights.view',
-            // it-support
-            'it-support.view',
-            // dev-ai
-            'dev-ai.view', 'dev-ai.tasks.view', 'dev-ai.lab',
         ])->pluck('id');
-        $employeeRole->permissions()->syncWithoutDetaching($employeePermissions);
+        $employeeRole->permissions()->sync($employeePermissions);
 
         // ── Client permissions (portal only) ──────────────────────────────────
         $clientPermissions = Permission::where('module', 'client_portal')->pluck('id');
-        $clientRole->permissions()->syncWithoutDetaching($clientPermissions);
+        $clientRole->permissions()->sync($clientPermissions);
 
         // ── CRM Staff ─────────────────────────────────────────────────────────
         $crmStaffRole = Role::updateOrCreate([
@@ -328,7 +298,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'description' => 'Sales & account management — owns lead pipeline and client records',
             'is_active'   => true,
         ], $hasRoleColorColumn ? ['color' => '#0ea5e9'] : []));
-        $crmStaffRole->permissions()->syncWithoutDetaching(Permission::whereIn('slug', [
+        $crmStaffRole->permissions()->sync(Permission::whereIn('slug', [
             'dashboard.view',
             'users.department',
             'work.myday', 'work.tasks.view', 'work.tasks.create',
@@ -339,11 +309,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'crm.commission.view',
             'admin.services.view',
             'training.view', 'training.knowledge.share', 'training.enroll',
-            'studio.view',
             'reports.view',
-            'insights.view',
-            'it-support.view',
-            'dev-ai.view',
             'work.milestones.view', 'work.comments', 'work.inbox.view',
             // finance (read-only CRM-relevant)
             'finance.dashboard.view', 'finance.income.view', 'finance.receivables.view',
@@ -357,7 +323,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'description' => 'Sales team lead — manages contracts, billing, commissions and team performance',
             'is_active'   => true,
         ], $hasRoleColorColumn ? ['color' => '#0284c7'] : []));
-        $crmManagerRole->permissions()->syncWithoutDetaching(Permission::whereIn('slug', [
+        $crmManagerRole->permissions()->sync(Permission::whereIn('slug', [
             'dashboard.view',
             'users.view', 'users.department',
             'work.myday', 'work.tasks.view', 'work.tasks.create', 'work.tasks.manage',
@@ -369,16 +335,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'admin.services.view','admin.services.manage',
             'admin.contracts.view','admin.contracts.manage',
             'admin.credit.view', 'admin.credit.manage',
-            'admin.hr-dashboard.view',
             'training.view', 'training.knowledge.share', 'training.enroll',
             'training.consulting.view', 'training.consulting.manage',
-            'studio.view',
-            'studio.productions.view',
             'reports.view', 'reports.export',
             'people.reports.view',
-            'insights.view',
-            'it-support.view',
-            'dev-ai.view', 'dev-ai.projects.view', 'dev-ai.tasks.view',
             'work.milestones.view', 'work.milestones.manage',
             'work.comments', 'work.inbox.view', 'work.inbox.manage',
             // finance (full CRM-finance view)
@@ -392,30 +352,22 @@ class RolesAndPermissionsSeeder extends Seeder
             'slug'        => 'production_staff',
         ], array_merge([
             'name'        => 'Production Staff',
-            'description' => 'Delivery team member — creates deliverables, tasks and content assets',
+            'description' => 'Delivery team member — creates deliverables, tasks and delivery assets',
             'is_active'   => true,
         ], $hasRoleColorColumn ? ['color' => '#16a34a'] : []));
-        $prodStaffRole->permissions()->syncWithoutDetaching(Permission::whereIn('slug', [
+        $prodStaffRole->permissions()->sync(Permission::whereIn('slug', [
             'dashboard.view',
             'work.myday',
             'work.contracts.view',
             'work.projects.view',
             'work.tasks.view', 'work.tasks.create',
             'work.deliver.view', 'work.deliver.manage',
-            'work.strategy.view',
             'work.milestones.view',
             'work.comments', 'work.timelogs', 'work.attachments',
             'work.inbox.view',
-            'studio.view', 'studio.create',
-            'studio.productions.view', 'studio.productions.manage',
-            'studio.analytics.view', 'studio.script-lab',
-            'studio.calendar.manage', 'studio.assets.manage',
             'training.view', 'training.knowledge.share', 'training.enroll',
             'training.consulting.view',
             'reports.view',
-            'insights.view',
-            'it-support.view',
-            'dev-ai.view', 'dev-ai.tasks.view',
         ])->pluck('id'));
 
         // ── Production Manager ────────────────────────────────────────────────
@@ -423,10 +375,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'slug'        => 'production_manager',
         ], array_merge([
             'name'        => 'Production Manager',
-            'description' => 'Delivery team lead — approves deliverables, manages projects and publishes content',
+            'description' => 'Delivery team lead — manages projects, contracts, deliverables and team tasks',
             'is_active'   => true,
         ], $hasRoleColorColumn ? ['color' => '#15803d'] : []));
-        $prodManagerRole->permissions()->syncWithoutDetaching(Permission::whereIn('slug', [
+        $prodManagerRole->permissions()->sync(Permission::whereIn('slug', [
             'dashboard.view',
             'users.department',
             'work.myday',
@@ -434,18 +386,11 @@ class RolesAndPermissionsSeeder extends Seeder
             'work.projects.view', 'work.projects.create', 'work.projects.manage',
             'work.tasks.view',    'work.tasks.create',    'work.tasks.manage', 'work.tasks.delete',
             'work.deliver.view',  'work.deliver.manage',
-            'work.approve',
-            'work.recycle-bin',
-            'work.strategy.view', 'work.strategy.manage',
             'work.milestones.view', 'work.milestones.manage',
             'work.comments', 'work.timelogs', 'work.attachments',
             'work.inbox.view', 'work.inbox.manage',
             // finance (production budget view)
             'finance.dashboard.view', 'finance.expense.view', 'finance.reports.view',
-            'studio.view', 'studio.create', 'studio.manage', 'studio.publish', 'studio.delete',
-            'studio.productions.view', 'studio.productions.manage',
-            'studio.analytics.view', 'studio.script-lab',
-            'studio.calendar.manage', 'studio.assets.manage',
             'training.view', 'training.manage', 'training.knowledge.share',
             'training.enroll', 'training.consulting.view', 'training.consulting.manage',
             'admin.services.view',
@@ -458,14 +403,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'admin.reminders.manage',
             'admin.knowledge.manage',
             'admin.credit.view',
-            'admin.hr-dashboard.view',
+            'work.recycle-bin',
             'reports.view', 'reports.export',
             'reports.team.view', 'reports.approve', 'reports.ops.view',
             'people.reports.view',
-            'insights.view',
-            'it-support.view',
-            'dev-ai.view', 'dev-ai.projects.view', 'dev-ai.projects.manage',
-            'dev-ai.tasks.view', 'dev-ai.tasks.manage', 'dev-ai.lab', 'dev-ai.research',
         ])->pluck('id'));
 
     }

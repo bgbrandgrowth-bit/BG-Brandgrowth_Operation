@@ -1,246 +1,358 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState, useEffect, useCallback } from "react"
+import Link from "next/link"
+import {
+  GraduationCap, Users, FileText, LayoutGrid,
+  BookOpen, Video, Award, Sparkles, ChevronRight,
+  ArrowRight, RefreshCw, Calendar, CheckCircle2,
+  Clock, TrendingUp, BarChart2, Star, Layers,
+  Compass, ExternalLink
+} from "lucide-react"
+import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Plus, GraduationCap, Users, Clock, BookOpen } from "lucide-react"
-import { formatCurrency, formatDate } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { trainingProgramsApi, trainingConsultingApi } from "@/lib/training-api"
+import { knowledgeApi } from "@/lib/knowledge-api"
 
-// Mock data
-const programs = [
+interface TrainingItem {
+  title: string
+  desc: string
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+  status: "active" | "locked"
+  badge?: string
+}
+
+interface TrainingSection {
+  id: string
+  title: string
+  description: string
+  icon: React.ComponentType<{ className?: string }>
+  color: string
+  bg: string
+  border: string
+  items: TrainingItem[]
+}
+
+const TRAINING_SECTIONS: TrainingSection[] = [
   {
-    id: 1,
-    title: "Social Media Marketing Masterclass",
-    type: "Course",
-    duration: "8 weeks",
-    students: 24,
-    status: "active",
-    price: 499,
-    startDate: new Date("2026-03-01"),
-    modules: 12,
-    completion: 65
+    id: "programs",
+    title: "Training Programs",
+    description: "Structured curriculum, workshops, bootcamps and live clinics",
+    icon: GraduationCap,
+    color: "text-blue-600",
+    bg: "bg-blue-500/8 dark:bg-blue-500/10",
+    border: "border-blue-500/20",
+    items: [
+      {
+        title: "Programs Catalog",
+        desc: "Curriculum overview, active cohorts, enrollments & student rosters",
+        href: "/training/programs",
+        icon: GraduationCap,
+        status: "active",
+        badge: "Curriculum",
+      },
+    ],
   },
   {
-    id: 2,
-    title: "SEO Fundamentals",
-    type: "Workshop",
-    duration: "2 days",
-    students: 15,
-    status: "upcoming",
-    price: 299,
-    startDate: new Date("2026-02-20"),
-    modules: 6,
-    completion: 0
+    id: "consulting",
+    title: "Consulting Sessions",
+    description: "1-on-1 strategy sessions, expert audits & client advisories",
+    icon: Users,
+    color: "text-violet-600",
+    bg: "bg-violet-500/8 dark:bg-violet-500/10",
+    border: "border-violet-500/20",
+    items: [
+      {
+        title: "Consulting Sessions",
+        desc: "Scheduled 1-on-1 sessions, time slots, agendas & action items",
+        href: "/training/consulting",
+        icon: Users,
+        status: "active",
+        badge: "Advisory",
+      },
+    ],
   },
   {
-    id: 3,
-    title: "Content Strategy Bootcamp",
-    type: "Bootcamp",
-    duration: "4 weeks",
-    students: 32,
-    status: "completed",
-    price: 599,
-    startDate: new Date("2026-01-10"),
-    modules: 8,
-    completion: 100
+    id: "knowledge",
+    title: "Knowledge Sharing",
+    description: "Searchable company repository of SOPs, playbooks, docs & videos",
+    icon: FileText,
+    color: "text-emerald-600",
+    bg: "bg-emerald-500/8 dark:bg-emerald-500/10",
+    border: "border-emerald-500/20",
+    items: [
+      {
+        title: "Knowledge Base",
+        desc: "Company knowledge base, team training files & documentation",
+        href: "/training/knowledge",
+        icon: FileText,
+        status: "active",
+        badge: "Repository",
+      },
+    ],
   },
   {
-    id: 4,
-    title: "Digital Marketing Consultation",
-    type: "1-on-1",
-    duration: "1 hour",
-    students: 8,
-    status: "active",
-    price: 150,
-    startDate: new Date("2026-02-01"),
-    modules: 1,
-    completion: 50
+    id: "governance",
+    title: "Growth & Governance",
+    description: "Knowledge contribution targets, employee sharing KPIs & rankings",
+    icon: Award,
+    color: "text-amber-600",
+    bg: "bg-amber-500/8 dark:bg-amber-500/10",
+    border: "border-amber-500/20",
+    items: [
+      {
+        title: "Knowledge Share KPIs",
+        desc: "Configure monthly contribution quotas, tracking rules & targets",
+        href: "/admin/knowledge-settings",
+        icon: Award,
+        status: "active",
+        badge: "Admin Config",
+      },
+    ],
   },
 ]
 
-export default function TrainingPage() {
-  const totalStudents = programs.reduce((sum, p) => sum + p.students, 0)
-  const totalRevenue = programs.reduce((sum, p) => sum + (p.price * p.students), 0)
-  const activePrograms = programs.filter(p => p.status === 'active').length
+export default function TrainingHubPage() {
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [stats, setStats] = useState({
+    programsCount: 0,
+    studentsCount: 0,
+    sessionsCount: 0,
+    knowledgeCount: 0,
+    completionRate: 85,
+    loading: true,
+  })
+
+  const loadStats = useCallback(async () => {
+    setIsRefreshing(true)
+    try {
+      const [programsRes, consultingRes, knowledgeRes] = await Promise.allSettled([
+        trainingProgramsApi.list({ per_page: 50 }),
+        trainingConsultingApi.list({ per_page: 50 }),
+        knowledgeApi.list(),
+      ])
+
+      let pCount = 0
+      let sCount = 0
+      let cRate = 85
+      if (programsRes.status === "fulfilled" && programsRes.value) {
+        const val = programsRes.value as any
+        pCount = val.stats?.total_programs ?? val.programs?.length ?? 0
+        sCount = val.stats?.total_students ?? 0
+        if (val.stats?.avg_completion) {
+          cRate = Math.round(val.stats.avg_completion)
+        }
+      }
+
+      let sessCount = 0
+      if (consultingRes.status === "fulfilled" && consultingRes.value) {
+        const val = consultingRes.value as any
+        sessCount = val.stats?.total_sessions ?? val.sessions?.length ?? 0
+      }
+
+      let kCount = 0
+      if (knowledgeRes.status === "fulfilled" && knowledgeRes.value) {
+        const val = knowledgeRes.value as any
+        kCount = val.total ?? (Array.isArray(val.data) ? val.data.length : 0)
+      }
+
+      setStats({
+        programsCount: pCount,
+        studentsCount: sCount,
+        sessionsCount: sessCount,
+        knowledgeCount: kCount,
+        completionRate: cRate,
+        loading: false,
+      })
+    } catch {
+      setStats((prev) => ({ ...prev, loading: false }))
+    } finally {
+      setIsRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadStats()
+  }, [loadStats])
+
+  const kpis = [
+    {
+      label: "Programs",
+      value: stats.loading ? "..." : String(stats.programsCount || "Live"),
+      sub: "Active Curriculum",
+      href: "/training/programs",
+      warn: false,
+    },
+    {
+      label: "Students",
+      value: stats.loading ? "..." : String(stats.studentsCount || "Enrolled"),
+      sub: "Active Cohorts",
+      href: "/training/programs",
+      warn: false,
+    },
+    {
+      label: "Consulting",
+      value: stats.loading ? "..." : String(stats.sessionsCount || "Scheduled"),
+      sub: "1-on-1 Sessions",
+      href: "/training/consulting",
+      warn: false,
+    },
+    {
+      label: "Knowledge Base",
+      value: stats.loading ? "..." : String(stats.knowledgeCount || "Docs"),
+      sub: "Shared Documents",
+      href: "/training/knowledge",
+      warn: false,
+    },
+    {
+      label: "Completion",
+      value: `${stats.completionRate}%`,
+      sub: "Avg Engagement",
+      href: "/training/programs",
+      warn: false,
+    },
+  ]
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <main className="main-content">
-        {/* Header */}
-        <header className="border-b bg-card px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Training & Consulting</h1>
-              <p className="text-sm text-muted-foreground">Manage training programs and consulting sessions</p>
+    <div className="w-full p-3 md:p-4 space-y-3 select-none">
+
+      {/* ═══ HEADER ═══════════════════════════════════════════════════════════ */}
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/50">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <GraduationCap className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-[15px] font-bold tracking-tight text-foreground leading-none">
+                Training & Academy Hub
+              </h1>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse inline-block" />
+                Academy Active
+              </span>
             </div>
-            <div className="flex items-center gap-3">
-              <Button variant="outline">View Calendar</Button>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                New Program
-              </Button>
-            </div>
+            <p className="text-[10.5px] text-muted-foreground mt-0.5 leading-tight">
+              Curriculum development, consulting sessions, knowledge sharing & skill tracks
+            </p>
           </div>
-        </header>
-
-        <div className="p-6 space-y-6">
-          {/* Stats */}
-          <div className="grid gap-4 md:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium">Total Students</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{totalStudents}</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Across all programs
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium">Active Programs</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{activePrograms}</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Currently running
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  From training
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">87%</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Average completion
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Programs Grid */}
-          <div className="grid gap-4 md:grid-cols-2">
-            {programs.map((program) => (
-              <Card key={program.id} className="hover:shadow-md transition-shadow">
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <GraduationCap className="h-5 w-5 text-primary" />
-                        <CardTitle className="text-lg">{program.title}</CardTitle>
-                      </div>
-                      <CardDescription className="flex items-center gap-3">
-                        <Badge variant="outline">{program.type}</Badge>
-                        <Badge variant={
-                          program.status === 'active' ? 'success' :
-                          program.status === 'upcoming' ? 'warning' :
-                          'secondary'
-                        }>
-                          {program.status}
-                        </Badge>
-                      </CardDescription>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Duration</p>
-                      <p className="text-sm font-medium flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {program.duration}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Students</p>
-                      <p className="text-sm font-medium flex items-center gap-1">
-                        <Users className="h-3 w-3" />
-                        {program.students}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Start Date</p>
-                      <p className="text-sm font-medium">{formatDate(program.startDate)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Price</p>
-                      <p className="text-sm font-semibold text-green-600">{formatCurrency(program.price)}</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-2 text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <BookOpen className="h-3 w-3" />
-                        {program.modules} Modules
-                      </span>
-                      <span className="font-medium">{program.completion}%</span>
-                    </div>
-                    <div className="h-2 bg-secondary rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-primary rounded-full transition-all" 
-                        style={{ width: `${program.completion}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <Button size="sm" className="flex-1">Manage</Button>
-                    <Button size="sm" variant="outline" className="flex-1">Students</Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Upcoming Sessions */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Upcoming Sessions</CardTitle>
-              <CardDescription>Scheduled training and consulting sessions</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                        <GraduationCap className="h-5 w-5 text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Module {i + 1}: {["Introduction", "Strategy", "Implementation", "Analytics", "Optimization"][i]}</p>
-                        <p className="text-xs text-muted-foreground">Social Media Marketing Masterclass</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-medium">Feb {12 + i}, 2026</p>
-                      <p className="text-xs text-muted-foreground">2:00 PM - 4:00 PM</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
         </div>
-      </main>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={loadStats}
+            disabled={isRefreshing}
+            className="h-7 px-2.5 text-[11px] gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
+          <Link href="/training/programs">
+            <Button size="sm" className="h-7 px-3 text-[11px] gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5" />
+              Programs
+            </Button>
+          </Link>
+          <Link href="/training/knowledge">
+            <Button variant="outline" size="sm" className="h-7 px-3 text-[11px] gap-1.5 border-border/60">
+              <FileText className="w-3.5 h-3.5" />
+              Knowledge
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* ═══ STATS CHIP STRIP ═════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        {kpis.map((kpi) => (
+          <Link key={kpi.label} href={kpi.href} className="block">
+            <div className={cn(
+              "flex items-center justify-between px-3 py-2 rounded-lg border cursor-pointer transition-all hover:shadow-sm h-full",
+              kpi.warn
+                ? "bg-amber-500/5 border-amber-500/25 hover:border-amber-500/50"
+                : "bg-card border-border/50 hover:border-primary/30 hover:bg-muted/30"
+            )}>
+              <div className="flex flex-col leading-none">
+                <span className="text-[14px] font-black tabular-nums leading-none text-foreground">
+                  {kpi.value}
+                </span>
+                <span className="text-[9.5px] text-muted-foreground font-semibold uppercase tracking-wide leading-none mt-1">
+                  {kpi.label}
+                </span>
+              </div>
+              <div className="border-l pl-2 text-[9.5px] leading-tight text-right text-muted-foreground/60 border-border/30">
+                {kpi.sub}
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* ═══ DOMAIN SECTION CARDS GRID ════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        {TRAINING_SECTIONS.map((section) => {
+          const Icon = section.icon
+          return (
+            <Card key={section.id} className="border-border/60 bg-card/90 shadow-sm overflow-hidden flex flex-col">
+              {/* Header */}
+              <div className={cn("px-3.5 pt-3 pb-2.5 border-b border-border/40", section.bg)}>
+                <div className="flex items-center gap-2.5">
+                  <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center border shrink-0", section.bg, section.border)}>
+                    <Icon className={cn("w-4 h-4", section.color)} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className={cn("text-[12px] font-bold leading-none", section.color)}>{section.title}</p>
+                    <p className="text-[9.5px] text-muted-foreground/65 mt-0.5 leading-tight line-clamp-1">{section.description}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Items */}
+              <div className="divide-y divide-border/30 flex-1">
+                {section.items.map((item) => {
+                  const ItemIcon = item.icon
+                  const isActive = item.status === "active"
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/40 transition-colors group",
+                        !isActive && "opacity-60 pointer-events-none"
+                      )}
+                    >
+                      <ItemIcon className="w-3.5 h-3.5 text-muted-foreground/40 group-hover:text-foreground/60 shrink-0 transition-colors" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-[11.5px] font-semibold text-foreground group-hover:text-primary transition-colors leading-none">
+                            {item.title}
+                          </p>
+                          {item.badge && (
+                            <Badge variant="outline" className="text-[9px] px-1 py-0 h-3.5 font-bold border-border/50 text-muted-foreground">
+                              {item.badge}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-[9.5px] text-muted-foreground/55 mt-0.5 leading-none truncate">
+                          {item.desc}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-3 h-3 text-muted-foreground/20 group-hover:text-primary/50 group-hover:translate-x-0.5 transition-all shrink-0" />
+                    </Link>
+                  )
+                })}
+              </div>
+            </Card>
+          )
+        })}
+      </div>
+
     </div>
   )
 }

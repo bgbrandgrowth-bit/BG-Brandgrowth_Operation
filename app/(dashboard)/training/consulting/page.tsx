@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -407,7 +407,7 @@ export default function ConsultingPage() {
       )}
 
       {/* Header */}
-      <header className="border-b bg-card px-6 py-4 sticky top-0 z-10">
+      <header className="border-b bg-card px-6 py-3.5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
