@@ -15,10 +15,32 @@ class MilestoneController extends Controller
      * GET /work/production/contracts/{contractId}/milestones
      * List milestones for a contract ordered by sort_order.
      */
-    public function index(int $contractId): JsonResponse
+    public function index(Request $request, int $contractId): JsonResponse
     {
-        $milestones = ProdMilestone::where('crm_contract_id', $contractId)
-            ->orderBy('sort_order')
+        $targetMonth = null;
+        if ($request->filled('month') && $request->query('month') !== 'all') {
+            $m = $request->query('month');
+            if ($m === 'unscheduled' || preg_match('/^\d{4}-\d{2}$/', $m)) {
+                $targetMonth = $m;
+            } elseif ($request->filled('year')) {
+                $targetMonth = sprintf('%04d-%02d', (int) $request->query('year'), (int) $m);
+            }
+        } elseif ($request->filled('year') && $request->filled('month_num')) {
+            $targetMonth = sprintf('%04d-%02d', (int) $request->query('year'), (int) $request->query('month_num'));
+        }
+
+        $query = ProdMilestone::where('crm_contract_id', $contractId)
+            ->whereNull('deleted_at');
+
+        if ($targetMonth) {
+            if ($targetMonth === 'unscheduled') {
+                $query->whereNull('due_date');
+            } else {
+                $query->whereRaw("DATE_FORMAT(due_date, '%Y-%m') = ?", [$targetMonth]);
+            }
+        }
+
+        $milestones = $query->orderBy('sort_order')
             ->orderBy('due_date')
             ->get();
 

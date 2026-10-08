@@ -415,7 +415,8 @@ class ClientPortalController extends Controller
         // skip the purchased-contract fallback so the request is not silently attached to their contract.
         $forceSingle = $request->input('billing_route') === 'single' && !$selectedContractId;
 
-        $result = DB::transaction(function () use ($request, $user, $client, $service, $contractTitle, $monthLabel, $monthStart, $monthEnd, $due, $selectedContractId, $forceSingle) {
+        try {
+            $result = DB::transaction(function () use ($request, $user, $client, $service, $contractTitle, $monthLabel, $monthStart, $monthEnd, $due, $selectedContractId, $forceSingle) {
             $includedServiceFilter = function ($q) use ($service) {
                 $q->where('service_id', $service->id)
                   ->orWhereHas('package.services', fn ($sq) => $sq->where('services.id', $service->id));
@@ -452,7 +453,7 @@ class ClientPortalController extends Controller
                     ->first();
             }
 
-            $usingPurchasedContract = (bool) $contract && !$forceSingle;
+            $usingPurchasedContract = (bool) ($contract && $contract->package_id !== null && !$forceSingle);
 
             // Fallback flow: if no purchased contract includes this service,
             // use the existing auto-grouped monthly single-service contract.
@@ -596,6 +597,7 @@ class ClientPortalController extends Controller
                 }
 
                 if ($creditCost > 0) {
+                    $reqDate = now()->toDateString();
                     $reservation = ProdDeliverable::create([
                         'crm_contract_id'    => $contract->id,
                         'contract_period_id' => $period->id,
@@ -639,6 +641,19 @@ class ClientPortalController extends Controller
 
             return compact('contract', 'invoice', 'item', 'usingPurchasedContract');
         });
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            \Log::error('ClientPortal submitRequest failed', [
+                'client_id' => $client->id,
+                'error'     => $e->getMessage(),
+                'trace'     => $e->getTraceAsString(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to submit request: ' . $e->getMessage(),
+            ], 500);
+        }
 
         $item = $result['item'];
         $contract = $result['contract'];
@@ -708,6 +723,8 @@ class ClientPortalController extends Controller
                     ]);
                 }
         }
+
+        \App\Http\Controllers\Api\Work\ProductionController::clearProductionCache();
 
         return response()->json([
             'success' => true,
@@ -825,7 +842,8 @@ class ClientPortalController extends Controller
         $selectedContractId = $request->integer('crm_contract_id') ?: null;
         $forceSingle = $request->input('billing_route') === 'single' && !$selectedContractId;
 
-        $result = DB::transaction(function () use ($request, $item, $client, $service, $contractTitle, $monthLabel, $monthStart, $monthEnd, $due, $selectedContractId, $forceSingle) {
+        try {
+            $result = DB::transaction(function () use ($request, $item, $client, $service, $contractTitle, $monthLabel, $monthStart, $monthEnd, $due, $selectedContractId, $forceSingle) {
             // 1. Delete/Revert old invoice if exists
             if ($item->crm_invoice_id) {
                 $oldInvoice = CrmInvoice::find($item->crm_invoice_id);
@@ -885,7 +903,7 @@ class ClientPortalController extends Controller
                     ->first();
             }
 
-            $usingPurchasedContract = (bool) $contract && !$forceSingle;
+            $usingPurchasedContract = (bool) ($contract && $contract->package_id !== null && !$forceSingle);
 
             if (!$contract) {
                 $contract = CrmContract::where('crm_client_id', $client->id)
@@ -1005,6 +1023,7 @@ class ClientPortalController extends Controller
                 }
 
                 if ($creditCost > 0) {
+                    $reqDate = now()->toDateString();
                     $reservation = ProdDeliverable::create([
                         'crm_contract_id'    => $contract->id,
                         'contract_period_id' => $period->id,
@@ -1027,6 +1046,20 @@ class ClientPortalController extends Controller
 
             return $item;
         });
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            \Log::error('ClientPortal updateRequest failed', [
+                'request_id' => $requestId,
+                'client_id'  => $client->id,
+                'error'      => $e->getMessage(),
+                'trace'      => $e->getTraceAsString(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update request: ' . $e->getMessage(),
+            ], 500);
+        }
 
         return response()->json([
             'success' => true,
@@ -1054,8 +1087,8 @@ class ClientPortalController extends Controller
 
         $requests = ProdRequestInbox::whereIn('crm_contract_id', $contractIds)
             ->where('source', 'client_portal')
+            ->whereNull('deleted_at')
             ->orderBy('created_at', 'desc')
-            ->limit(50)
             ->with('service:id,name', 'contract:id,title', 'convertedDeliverable:id,status,notes', 'invoice:id,invoice_number,status,total_amount,due_date')
             ->get();
 

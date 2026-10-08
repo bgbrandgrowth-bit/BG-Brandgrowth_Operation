@@ -14,6 +14,7 @@ export type AchievementDeliverableRow = {
   requestDateFormatted: string
   dueDateFormatted: string
   completedDateFormatted: string
+  completedByName: string
   isDone: boolean
   status: string
 }
@@ -188,19 +189,20 @@ export const AchievementsTab = React.memo(function AchievementsTab({
             </p>
           </div>
         ) : (
-          <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-            <table className="w-full text-left text-xs">
+          <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[960px]">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="px-4 py-3 w-12 text-center">#</th>
-                  <th className="px-4 py-3">Deliverable Name</th>
-                  <th className="px-4 py-3">Client / Contract</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Deliverable Owner</th>
-                  <th className="px-4 py-3">Request Date</th>
-                  <th className="px-4 py-3">Due Date</th>
-                  <th className="px-4 py-3">Completed Date</th>
-                  <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-3 py-3 w-12 text-center">#</th>
+                  <th className="px-3 py-3">Deliverable Name</th>
+                  <th className="px-3 py-3">Client / Contract</th>
+                  <th className="px-3 py-3">Type</th>
+                  <th className="px-3 py-3">Deliverable Owner</th>
+                  <th className="px-3 py-3 whitespace-nowrap">Request Date</th>
+                  <th className="px-3 py-3 whitespace-nowrap">Due Date</th>
+                  <th className="px-3 py-3 whitespace-nowrap">Completed Date</th>
+                  <th className="px-3 py-3">Completed By</th>
+                  <th className="px-3 py-3 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -231,12 +233,21 @@ export const AchievementsTab = React.memo(function AchievementsTab({
                     <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                       {d.dueDateFormatted}
                     </td>
-                    <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">
                       {d.isDone ? (
                         <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>{d.completedDateFormatted}</span>
                         </div>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-slate-700 font-medium">
+                      {d.isDone && d.completedByName && d.completedByName !== "—" ? (
+                        <span className="truncate max-w-[160px] block" title={d.completedByName}>
+                          {d.completedByName}
+                        </span>
                       ) : (
                         <span className="text-slate-300">—</span>
                       )}

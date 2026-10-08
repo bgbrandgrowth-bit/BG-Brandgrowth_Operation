@@ -31,6 +31,7 @@ class DeliverableController extends Controller
                 'requestedByUser:id,name',
                 'period:id,period_month,credits_allocated,credits_rolled_over,credits_topup',
                 'overrideBy:id,name',
+                'completedBy:id,name',
             ])
             ->where('crm_contract_id', $request->contract_id)
             ->whereNull('deleted_at');
@@ -237,6 +238,14 @@ class DeliverableController extends Controller
             'assigned_to_name'     => $d->assignedTo?->name,
             'notes'                => $d->notes,
             'request_date'         => $d->request_date?->toDateString(),
+            'completed_at'         => $d->completed_at?->toISOString(),
+            'completed_by'         => $d->completed_by,
+            'completed_by_name'    => $d->completedBy?->name,
+            'completedBy'          => $d->completedBy ? [
+                'id'          => $d->completedBy->id,
+                'name'        => $d->completedBy->name,
+                'displayName' => $d->completedBy->name,
+            ] : null,
             'requested_by'         => $d->requested_by,
             'requested_by_name'    => $d->requestedByUser?->name,
             'contract_period_id'   => $d->contract_period_id,

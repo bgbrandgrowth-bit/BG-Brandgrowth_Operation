@@ -173,6 +173,22 @@ export interface QuotaCheckResult {
   past_cutoff: boolean;
 }
 
+export interface BundleDeliverableMonth {
+  month_key: string;
+  year: number;
+  month: number;
+  label: string;
+  short_label: string;
+  total_deliverables: number;
+  done_deliverables: number;
+  total_tasks: number;
+  done_tasks: number;
+  overdue_tasks: number;
+  in_review?: number;
+  today_tasks?: number;
+  week_tasks?: number;
+}
+
 export interface ProductionBundle {
   id: number;
   title: string;
@@ -190,6 +206,9 @@ export interface ProductionBundle {
   package_name: string | null;
   quota_config: Record<string, number> | null;
   quota_usage: QuotaUsage[];
+  viewing_month?: string | null;
+  viewing_month_label?: string | null;
+  deliverable_months?: BundleDeliverableMonth[];
   stats: {
     total_tasks: number;
     done_tasks: number;
@@ -248,6 +267,31 @@ export interface InboxItem {
   updated_at: string;
 }
 
+export interface InboxSummary {
+  total: number;
+  newIncoming: number;
+  readyToConvert: number;
+  converted: number;
+  rejected: number;
+  systemAlerts: number;
+}
+
+export type RequestQueue = 'new' | 'approved' | 'converted' | 'rejected' | 'notification';
+
+/**
+ * Single canonical source of truth for classifying any client request into its operational queue.
+ * Guarantees that badge counters, sidebar stats, list filters, and card actions never disagree.
+ */
+export function classifyClientRequest(item: { status?: string | null; type?: string | null }): RequestQueue {
+  if (item.type === 'notification') return 'notification';
+  const s = String(item.status || '').trim().toLowerCase().replace(/-/g, '_');
+  if (s === 'approved' || s === 'ready_to_convert') return 'approved';
+  if (s === 'converted') return 'converted';
+  if (s === 'rejected' || s === 'cancelled' || s === 'canceled') return 'rejected';
+  // All incoming states ('new', 'submitted', 'pending', 'pending_triage', 'pending_review', null/empty)
+  return 'new';
+}
+
 // ─── API Client ──────────────────────────────────────────────────────────────
 
 export const productionApi = {
@@ -257,18 +301,27 @@ export const productionApi = {
     apiClient.request<ProductionStats>('/work/production/stats'),
 
   // Bundles (Production view of CRM contracts)
-  getBundles: (params?: { search?: string; status?: string }) => {
+  getBundles: (params?: { search?: string; status?: string; month?: string; year?: number; month_num?: number }) => {
     const q = new URLSearchParams();
     if (params?.search) q.append('search', params.search);
     if (params?.status) q.append('status', params.status);
+    if (params?.month) q.append('month', params.month);
+    if (params?.year) q.append('year', String(params.year));
+    if (params?.month_num) q.append('month_num', String(params.month_num));
     const qs = q.toString();
     return apiClient.request<{ data: ProductionBundle[] }>(
       `/work/production/bundles${qs ? `?${qs}` : ''}`
     );
   },
 
-  getBundle: (id: number) =>
-    apiClient.request<{ data: ProductionBundle }>(`/work/production/bundles/${id}`),
+  getBundle: (id: number, params?: { month?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.month) q.append('month', params.month);
+    const qs = q.toString();
+    return apiClient.request<{ data: ProductionBundle }>(
+      `/work/production/bundles/${id}${qs ? `?${qs}` : ''}`
+    );
+  },
 
   getUsers: (params?: { internal?: boolean }) => {
     const q = new URLSearchParams();
@@ -456,7 +509,7 @@ export const productionApi = {
     if (params?.month) q.append('month', params.month);
     if (params?.assignee_id) q.append('assignee_id', String(params.assignee_id));
     const qs = q.toString();
-    return apiClient.request<{ data: InboxItem[] }>(
+    return apiClient.request<{ data: InboxItem[]; summary?: InboxSummary }>(
       `/work/production/inbox${qs ? `?${qs}` : ''}`
     );
   },
@@ -776,8 +829,14 @@ export const attachmentApi = {
 // ─── Milestone API ────────────────────────────────────────────────────────────
 
 export const milestoneApi = {
-  list: (contractId: number) =>
-    apiClient.request<ProdMilestone[]>(`/work/production/contracts/${contractId}/milestones`),
+  list: (contractId: number, params?: { month?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.month) q.append('month', params.month);
+    const qs = q.toString();
+    return apiClient.request<ProdMilestone[]>(
+      `/work/production/contracts/${contractId}/milestones${qs ? `?${qs}` : ''}`
+    );
+  },
 
   create: (contractId: number, data: {
     title: string;
@@ -833,3 +892,124 @@ export const activityLogApi = {
     );
   },
 };
+
+// ─── Deliverable Month Grouping Utilities ────────────────────────────────────
+
+export const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+export const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+/**
+ * Extracts pure date-only month key (YYYY-MM) from dueDate without timezone offset.
+ * Example: "2026-10-03" -> "2026-10"
+ * Returns "unscheduled" if dueDate is null/empty.
+ */
+export function getDeliverableMonthKey(dueDate: string | null | undefined): string {
+  if (!dueDate) return "unscheduled";
+  const s = String(dueDate).slice(0, 10);
+  const match = s.match(/^(\d{4})-(\d{2})/);
+  if (!match) return "unscheduled";
+  return `${match[1]}-${match[2]}`;
+}
+
+export interface ResolvedMonthInfo {
+  key: string;       // "2026-10" or "unscheduled"
+  year: number;
+  month: number;
+  label: string;     // "October 2026" or "Unscheduled"
+  shortLabel: string;// "Oct '26" or "Unscheduled"
+  isCurrent: boolean;
+  totalDeliverables: number;
+  doneDeliverables: number;
+  totalTasks: number;
+  doneTasks: number;
+  overdueTasks: number;
+}
+
+/**
+ * Resolves all distinct deliverable months for a bundle based purely on deliverable dueDate.
+ * If backend provided `b.deliverable_months`, uses that.
+ * Otherwise inspects `b.deliverables`.
+ */
+export function getBundleDeliverableMonths(
+  b: ProductionBundle,
+  currentYear: number,
+  currentMonth: number
+): ResolvedMonthInfo[] {
+  if (b.deliverable_months && b.deliverable_months.length > 0) {
+    return b.deliverable_months.map(m => ({
+      key: m.month_key,
+      year: m.year,
+      month: m.month,
+      label: m.label,
+      shortLabel: m.short_label,
+      isCurrent: m.year === currentYear && m.month === currentMonth,
+      totalDeliverables: m.total_deliverables,
+      doneDeliverables: m.done_deliverables,
+      totalTasks: m.total_tasks,
+      doneTasks: m.done_tasks,
+      overdueTasks: m.overdue_tasks,
+    }));
+  }
+
+  // Fallback if deliverables array is present locally
+  if (b.deliverables && b.deliverables.length > 0) {
+    const map = new Map<string, ResolvedMonthInfo>();
+    for (const d of b.deliverables) {
+      const key = getDeliverableMonthKey(d.due_date);
+      if (!map.has(key)) {
+        if (key === "unscheduled") {
+          map.set(key, {
+            key,
+            year: 9999,
+            month: 99,
+            label: "Unscheduled",
+            shortLabel: "Unscheduled",
+            isCurrent: false,
+            totalDeliverables: 0,
+            doneDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+          });
+        } else {
+          const [yStr, mStr] = key.split("-");
+          const y = parseInt(yStr, 10);
+          const m = parseInt(mStr, 10);
+          const mIdx = Math.max(0, Math.min(11, m - 1));
+          map.set(key, {
+            key,
+            year: y,
+            month: m,
+            label: `${MONTH_NAMES[mIdx]} ${y}`,
+            shortLabel: `${SHORT_MONTHS[mIdx]} '${String(y).slice(-2)}`,
+            isCurrent: y === currentYear && m === currentMonth,
+            totalDeliverables: 0,
+            doneDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+          });
+        }
+      }
+      const item = map.get(key)!;
+      item.totalDeliverables++;
+      if (d.status === "completed" || d.status === "done") {
+        item.doneDeliverables++;
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.key === "unscheduled") return 1;
+      if (b.key === "unscheduled") return -1;
+      return b.key.localeCompare(a.key);
+    });
+  }
+
+  return [];
+}

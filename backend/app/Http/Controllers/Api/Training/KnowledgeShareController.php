@@ -140,7 +140,9 @@ class KnowledgeShareController extends Controller
 
     public function update(Request $request, KnowledgeShare $knowledgeShare)
     {
-        if ($knowledgeShare->user_id !== Auth::id()) {
+        $user = Auth::user();
+        $canModerate = $user && method_exists($user, 'hasRole') && ($user->hasRole('admin') || $user->hasRole('super_admin') || $user->hasRole('manager') || (method_exists($user, 'hasPermission') && $user->hasPermission('training.manage')));
+        if ($knowledgeShare->user_id !== Auth::id() && !$canModerate) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
@@ -164,7 +166,9 @@ class KnowledgeShareController extends Controller
 
     public function destroy(KnowledgeShare $knowledgeShare)
     {
-        if ($knowledgeShare->user_id !== Auth::id()) {
+        $user = Auth::user();
+        $canModerate = $user && method_exists($user, 'hasRole') && ($user->hasRole('admin') || $user->hasRole('super_admin') || $user->hasRole('manager') || (method_exists($user, 'hasPermission') && $user->hasPermission('training.manage')));
+        if ($knowledgeShare->user_id !== Auth::id() && !$canModerate) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 

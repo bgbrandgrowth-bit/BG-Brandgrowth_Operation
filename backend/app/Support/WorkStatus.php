@@ -17,6 +17,7 @@ class WorkStatus
     public const DELIVERABLE_CANCELLED = 'cancelled';
 
     public const REQUEST_NEW = 'new';
+    public const REQUEST_SUBMITTED = 'new';
     public const REQUEST_APPROVED = 'approved';
     public const REQUEST_IN_REVIEW = 'in_review';
     public const REQUEST_CONVERTED = 'converted';
@@ -62,8 +63,12 @@ class WorkStatus
         $key = strtolower(trim(str_replace('-', '_', $status)));
 
         return match ($key) {
-            'submitted', 'pending' => self::REQUEST_NEW,
-            'working' => self::REQUEST_APPROVED,
+            'submitted', 'new', 'pending', 'pending_triage', 'pending_review' => self::REQUEST_NEW,
+            'working', 'approved', 'ready_to_convert' => self::REQUEST_APPROVED,
+            'in_review' => self::REQUEST_IN_REVIEW,
+            'converted' => self::REQUEST_CONVERTED,
+            'completed', 'done' => self::REQUEST_COMPLETED,
+            'rejected', 'cancelled', 'canceled' => self::REQUEST_REJECTED,
             default => $key,
         };
     }

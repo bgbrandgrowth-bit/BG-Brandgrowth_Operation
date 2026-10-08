@@ -29,6 +29,7 @@ import {
   type ProductionBundle, type ProductionStats,
   type ProdTask, type ProdDeliverable, type InboxItem, type InboxSource,
   type DeliverableType, type DeliverableStatus, type TaskStatus, type TaskPriority,
+  getBundleDeliverableMonths, getDeliverableMonthKey,
 } from "@/lib/production-api"
 import { getPageCache, setPageCache, PAGE_KEYS } from "@/lib/page-cache"
 import {
@@ -2195,11 +2196,14 @@ function DashboardDeliverableRow({ deliverable }: { deliverable: ProdDeliverable
 
 function ContractDashboard({
   bundle, loading, onAddDeliverable, onManageDeliverables,
+  selectedMonth, onSelectMonth,
 }: {
   bundle: ProductionBundle | null
   loading: boolean
   onAddDeliverable: () => void
   onManageDeliverables: () => void
+  selectedMonth?: string | null
+  onSelectMonth?: (m: string | null) => void
 }) {
   if (loading) {
     return (
@@ -2219,7 +2223,15 @@ function ContractDashboard({
     )
   }
 
-  const deliverables = bundle.deliverables ?? []
+  const allDeliverables = bundle.deliverables ?? []
+  const deliverables = useMemo(() => {
+    if (!selectedMonth) return allDeliverables
+    return allDeliverables.filter(d => {
+      const dKey = getDeliverableMonthKey(d.due_date)
+      return dKey === selectedMonth
+    })
+  }, [allDeliverables, selectedMonth])
+
   const isLocked     = bundle.status === "completed" || bundle.status === "cancelled"
 
   return (
@@ -2233,17 +2245,32 @@ function ContractDashboard({
           contractEnd={bundle.end_date}
           canEdit={!isLocked}
           deliverables={deliverables}
+          selectedMonth={selectedMonth}
         />
 
         {/* ── Right: Deliverables ── */}
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
                 <Layers className="w-3.5 h-3.5 text-blue-500" />
               </div>
               <span className="text-sm font-semibold text-gray-800">Deliverables</span>
               <span className="text-[11px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full font-medium">{deliverables.length}</span>
+              {selectedMonth && (
+                <div className="flex items-center gap-1.5 ml-1">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    {bundle.viewing_month_label || selectedMonth}
+                  </span>
+                  <button
+                    onClick={() => onSelectMonth?.(null)}
+                    className="text-[10px] text-gray-400 hover:text-gray-700 underline"
+                    title="View all deliverables"
+                  >
+                    All Periods
+                  </button>
+                </div>
+              )}
             </div>
             {!isLocked && (
               <div className="flex items-center gap-2">
@@ -2262,8 +2289,18 @@ function ContractDashboard({
           {deliverables.length === 0 ? (
             <div className="py-10 text-center">
               <Layers className="w-7 h-7 text-gray-200 mx-auto mb-2" />
-              <p className="text-sm text-gray-400">No deliverables yet</p>
-              {!isLocked && (
+              <p className="text-sm text-gray-400">
+                {selectedMonth ? `No deliverables due in ${bundle.viewing_month_label || selectedMonth}` : "No deliverables yet"}
+              </p>
+              {selectedMonth && (
+                <button
+                  onClick={() => onSelectMonth?.(null)}
+                  className="mt-2 text-xs text-blue-600 hover:underline block mx-auto"
+                >
+                  View All Periods
+                </button>
+              )}
+              {!isLocked && !selectedMonth && (
                 <Button variant="outline" size="sm" className="mt-3" onClick={onAddDeliverable}>
                   <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Deliverable
                 </Button>
@@ -2798,6 +2835,7 @@ export default function ContractsPage() {
     return null
   })
   const [selectedId,         setSelectedId]         = useState<number|null>(null)
+  const [selectedMonthKey,   setSelectedMonthKey]   = useState<string|null>(null)
 
   const [users,           setUsers]           = useState<{ id: number; name: string }[]>(_cache?.users ?? [])
   const [selectedBundle,  setSelectedBundle]  = useState<ProductionBundle | null>(null)
@@ -2873,11 +2911,13 @@ const [showNewReq,  setShowNewReq]  = useState(false)
     if (!selectedId) { setSelectedBundle(null); return }
     setLoadingBundle(true)
     try {
-      const res = await productionApi.getBundle(selectedId)
+      const res = await productionApi.getBundle(selectedId, {
+        month: selectedMonthKey ?? undefined,
+      })
       setSelectedBundle((res as any).data ?? null)
     } catch {}
     finally { setLoadingBundle(false) }
-  }, [selectedId])
+  }, [selectedId, selectedMonthKey])
 
   const loadInbox = useCallback(async () => {
     setLoadingInbox(true)
@@ -2889,7 +2929,7 @@ const [showNewReq,  setShowNewReq]  = useState(false)
   }, [selectedId])
 
   useEffect(() => { loadBundles() }, [])
-  useEffect(() => { loadSelectedBundle() }, [selectedId])
+  useEffect(() => { loadSelectedBundle() }, [loadSelectedBundle])
   // Only load inbox when user actively switches to that tab
   useEffect(() => { if (mainTab === "inbox") loadInbox() }, [mainTab, selectedId])
 
@@ -2924,71 +2964,9 @@ const [showNewReq,  setShowNewReq]  = useState(false)
   const hasRequestWork = useCallback((b: ProductionBundle) => {
     return (b.stats?.total_tasks ?? 0) > 0 ||
            (b.stats?.new_requests ?? 0) > 0 ||
-           (b.deliverables && b.deliverables.length > 0)
+           (b.deliverables && b.deliverables.length > 0) ||
+           (b.deliverable_months && b.deliverable_months.length > 0)
   }, [])
-
-  const resolveContractMonth = useCallback((b: ProductionBundle) => {
-    const curYear = today.getFullYear()
-    const curMonth = today.getMonth() + 1
-    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-    // 1. Check title pattern first (e.g. "Magic Iron_October 2026", "LBC_April 2026") - this is the exact request month
-    const match = b.title?.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[_\s]+(\d{4})/i)
-    if (match) {
-      const mStr = match[1].toLowerCase().slice(0, 3)
-      const y = parseInt(match[2], 10)
-      const SHORT_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-      const mIdx = SHORT_MONTHS.indexOf(mStr)
-      if (mIdx !== -1 && y) {
-        const m = mIdx + 1
-        return {
-          key: `${y}-${String(m).padStart(2, "0")}`,
-          label: `${MONTHS[mIdx]} ${y}`,
-          year: y,
-          month: m,
-          isCurrent: y === curYear && m === curMonth,
-        }
-      }
-    }
-
-    // 2. Check start_date
-    if (b.start_date) {
-      const raw = String(b.start_date).slice(0, 10)
-      const [y, m] = raw.split("-").map(Number)
-      if (y && m && m >= 1 && m <= 12) {
-        return {
-          key: `${y}-${String(m).padStart(2, "0")}`,
-          label: `${MONTHS[m - 1]} ${y}`,
-          year: y,
-          month: m,
-          isCurrent: y === curYear && m === curMonth,
-        }
-      }
-    }
-
-    // 3. Fallback to end_date
-    if (b.end_date) {
-      const raw = String(b.end_date).slice(0, 10)
-      const [y, m] = raw.split("-").map(Number)
-      if (y && m && m >= 1 && m <= 12) {
-        return {
-          key: `${y}-${String(m).padStart(2, "0")}`,
-          label: `${MONTHS[m - 1]} ${y}`,
-          year: y,
-          month: m,
-          isCurrent: y === curYear && m === curMonth,
-        }
-      }
-    }
-
-    return {
-      key: "9999-99",
-      label: "General Work",
-      year: 9999,
-      month: 99,
-      isCurrent: false,
-    }
-  }, [today])
 
   const sidebarFiltered = useMemo(() => {
     const q = sidebarSearch.trim().toLowerCase()
@@ -3021,14 +2999,31 @@ const [showNewReq,  setShowNewReq]  = useState(false)
   }, [])
 
   const sidebarMonths = useMemo(() => {
+    const curYear = today.getFullYear()
+    const curMonth = today.getMonth() + 1
+
     const monthMap = new Map<string, {
       key: string
       label: string
       isCurrent: boolean
       clientMap: Map<string, {
         clientName: string
-        monthlyContracts: ProductionBundle[]
-        singleContracts: ProductionBundle[]
+        monthlyContracts: Array<{
+          bundle: ProductionBundle
+          monthKey: string
+          deliverablesCount: number
+          totalTasks: number
+          doneTasks: number
+          overdueTasks: number
+        }>
+        singleContracts: Array<{
+          bundle: ProductionBundle
+          monthKey: string
+          deliverablesCount: number
+          totalTasks: number
+          doneTasks: number
+          overdueTasks: number
+        }>
         totalDeliverables: number
         totalTasks: number
         doneTasks: number
@@ -3043,58 +3038,69 @@ const [showNewReq,  setShowNewReq]  = useState(false)
 
     for (const b of sidebarFiltered) {
       if (!hasRequestWork(b)) continue
-      const info = resolveContractMonth(b)
+      const months = getBundleDeliverableMonths(b, curYear, curMonth)
+      if (months.length === 0) continue
 
-      if (!monthMap.has(info.key)) {
-        monthMap.set(info.key, {
-          key: info.key,
-          label: info.label,
-          isCurrent: info.isCurrent,
-          clientMap: new Map(),
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          overdueTasks: 0,
-          contractsCount: 0,
-        })
-      }
-      const mGrp = monthMap.get(info.key)!
-      mGrp.contractsCount++
-      const delivs = b.stats?.total_deliverables ?? (b.deliverables?.length ?? 0)
-      mGrp.totalDeliverables += delivs
-      mGrp.totalTasks += b.stats?.total_tasks ?? 0
-      mGrp.doneTasks += b.stats?.done_tasks ?? 0
-      mGrp.overdueTasks += b.stats?.overdue_tasks ?? 0
+      for (const mInfo of months) {
+        if (!monthMap.has(mInfo.key)) {
+          monthMap.set(mInfo.key, {
+            key: mInfo.key,
+            label: mInfo.label,
+            isCurrent: mInfo.isCurrent,
+            clientMap: new Map(),
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+            contractsCount: 0,
+          })
+        }
+        const mGrp = monthMap.get(mInfo.key)!
+        mGrp.contractsCount++
+        mGrp.totalDeliverables += mInfo.totalDeliverables
+        mGrp.totalTasks += mInfo.totalTasks
+        mGrp.doneTasks += mInfo.doneTasks
+        mGrp.overdueTasks += mInfo.overdueTasks
 
-      const cName = b.client_name || "Unknown Client"
-      if (!mGrp.clientMap.has(cName)) {
-        mGrp.clientMap.set(cName, {
-          clientName: cName,
-          monthlyContracts: [],
-          singleContracts: [],
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          contractsCount: 0,
-        })
-      }
-      const cGrp = mGrp.clientMap.get(cName)!
-      cGrp.contractsCount++
-      cGrp.totalDeliverables += delivs
-      cGrp.totalTasks += b.stats?.total_tasks ?? 0
-      cGrp.doneTasks += b.stats?.done_tasks ?? 0
+        const cName = b.client_name || "Unknown Client"
+        if (!mGrp.clientMap.has(cName)) {
+          mGrp.clientMap.set(cName, {
+            clientName: cName,
+            monthlyContracts: [],
+            singleContracts: [],
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            contractsCount: 0,
+          })
+        }
+        const cGrp = mGrp.clientMap.get(cName)!
+        cGrp.contractsCount++
+        cGrp.totalDeliverables += mInfo.totalDeliverables
+        cGrp.totalTasks += mInfo.totalTasks
+        cGrp.doneTasks += mInfo.doneTasks
 
-      if (isSingleContract(b)) {
-        cGrp.singleContracts.push(b)
-      } else {
-        cGrp.monthlyContracts.push(b)
+        const item = {
+          bundle: b,
+          monthKey: mInfo.key,
+          deliverablesCount: mInfo.totalDeliverables,
+          totalTasks: mInfo.totalTasks,
+          doneTasks: mInfo.doneTasks,
+          overdueTasks: mInfo.overdueTasks,
+        }
+
+        if (isSingleContract(b)) {
+          cGrp.singleContracts.push(item)
+        } else {
+          cGrp.monthlyContracts.push(item)
+        }
       }
     }
 
     return Array.from(monthMap.values())
       .sort((a, b) => {
-        if (a.key === "9999-99") return 1
-        if (b.key === "9999-99") return -1
+        if (a.key === "unscheduled") return 1
+        if (b.key === "unscheduled") return -1
         return b.key.localeCompare(a.key)
       })
       .map(mGrp => ({
@@ -3108,7 +3114,7 @@ const [showNewReq,  setShowNewReq]  = useState(false)
         contractsCount: mGrp.contractsCount,
         clients: Array.from(mGrp.clientMap.values()).sort((a, b) => a.clientName.localeCompare(b.clientName)),
       }))
-  }, [sidebarFiltered, resolveContractMonth, hasRequestWork, isSingleContract])
+  }, [sidebarFiltered, today, hasRequestWork, isSingleContract])
 
   const sidebarClients = useMemo(() => {
     return Array.from(
@@ -3120,25 +3126,47 @@ const [showNewReq,  setShowNewReq]  = useState(false)
     )
   }, [sidebarFiltered])
 
-  const renderContractItem = (b: ProductionBundle, indent = false, typeBadge?: "monthly" | "single") => {
-    const sel        = selectedId === b.id
+  const renderContractItem = (
+    b: ProductionBundle,
+    indent = false,
+    typeBadge?: "monthly" | "single",
+    itemMonthKey?: string,
+    itemDelivCount?: number,
+    itemTotalTasks?: number,
+    itemDoneTasks?: number,
+    itemOverdueTasks?: number,
+  ) => {
+    const sel        = selectedId === b.id && (!itemMonthKey || !selectedMonthKey || selectedMonthKey === itemMonthKey)
     const atRisk     = isAtRisk(b)
     const isActive   = ["active","pending","draft"].includes(b.status)
-    const taskPct    = b.stats.total_tasks > 0 ? Math.round((b.stats.done_tasks / b.stats.total_tasks) * 100) : 0
-    const allDone    = b.stats.total_tasks > 0 && b.stats.done_tasks === b.stats.total_tasks
+    const totalTasks = itemTotalTasks !== undefined ? itemTotalTasks : b.stats.total_tasks
+    const doneTasks  = itemDoneTasks !== undefined ? itemDoneTasks : b.stats.done_tasks
+    const overdueTasks = itemOverdueTasks !== undefined ? itemOverdueTasks : b.stats.overdue_tasks
+
+    const taskPct    = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0
+    const allDone    = totalTasks > 0 && doneTasks === totalTasks
     const daysLeft   = b.end_date ? Math.ceil((new Date(b.end_date).getTime() - today.getTime()) / 86_400_000) : null
     const statusDot  = atRisk        ? "bg-red-400"
                      : b.status === "active"    ? "bg-emerald-400"
                      : b.status === "pending"   ? "bg-amber-400"
                      : b.status === "draft"     ? "bg-blue-400"
                      : "bg-gray-300"
-    const delivCount = b.stats?.total_deliverables ?? (b.deliverables?.length ?? 0)
+    const delivCount = itemDelivCount !== undefined ? itemDelivCount : (b.stats?.total_deliverables ?? (b.deliverables?.length ?? 0))
     const isMonthly  = typeBadge === "monthly" || (!typeBadge && !isSingleContract(b))
 
     return (
       <button
-        key={b.id}
-        onClick={() => { setSelectedId(b.id); setSelectedClientName(b.client_name); setMainTab("bundles") }}
+        key={`${b.id}_${itemMonthKey ?? "all"}`}
+        onClick={() => {
+          setSelectedId(b.id)
+          setSelectedMonthKey(itemMonthKey ?? null)
+          setSelectedClientName(b.client_name)
+          setMainTab("bundles")
+          if (itemMonthKey) {
+            setExpandedMonths(new Set([itemMonthKey]))
+            setExpandedMonthClients(new Set([`${itemMonthKey}_${b.client_name}`]))
+          }
+        }}
         className={`w-full text-left py-2 transition-all border-l-[3px] border-b border-gray-100/60 last:border-b-0 ${
           indent ? "pl-7 pr-3" : "pl-6 pr-3"
         } ${
@@ -3199,7 +3227,7 @@ const [showNewReq,  setShowNewReq]  = useState(false)
             )}
 
             {/* Progress bar */}
-            {isActive && b.stats.total_tasks > 0 && (
+            {isActive && totalTasks > 0 && (
               <div className="mt-1.5">
                 <div className="flex items-center gap-1.5">
                   <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden">
@@ -3211,18 +3239,18 @@ const [showNewReq,  setShowNewReq]  = useState(false)
                     />
                   </div>
                   <span className="text-[9px] text-gray-400 tabular-nums flex-shrink-0">
-                    {b.stats.done_tasks}/{b.stats.total_tasks} tasks
+                    {doneTasks}/{totalTasks} tasks
                   </span>
                 </div>
               </div>
             )}
 
             {/* Alert badges */}
-            {(b.stats.overdue_tasks > 0 || b.stats.today_tasks > 0 || b.stats.week_tasks > 0 || b.stats.new_requests > 0 || b.stats.in_review > 0) && (
+            {(overdueTasks > 0 || b.stats.today_tasks > 0 || b.stats.week_tasks > 0 || b.stats.new_requests > 0 || b.stats.in_review > 0) && (
               <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                {b.stats.overdue_tasks > 0 && (
+                {overdueTasks > 0 && (
                   <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-red-600 bg-red-50 px-1.5 py-0.5 rounded-full">
-                    ⚠ {b.stats.overdue_tasks} overdue
+                    ⚠ {overdueTasks} overdue
                   </span>
                 )}
                 {b.stats.today_tasks > 0 && (
@@ -3433,8 +3461,12 @@ const [showNewReq,  setShowNewReq]  = useState(false)
                         {/* Level 3: Monthly Contracts & Single Contracts */}
                         {!isClientCollapsed && (
                           <div className="bg-white">
-                            {cGrp.monthlyContracts.map(b => renderContractItem(b, true, "monthly"))}
-                            {cGrp.singleContracts.map(b => renderContractItem(b, true, "single"))}
+                            {cGrp.monthlyContracts.map(item =>
+                              renderContractItem(item.bundle, true, "monthly", item.monthKey, item.deliverablesCount, item.totalTasks, item.doneTasks, item.overdueTasks)
+                            )}
+                            {cGrp.singleContracts.map(item =>
+                              renderContractItem(item.bundle, true, "single", item.monthKey, item.deliverablesCount, item.totalTasks, item.doneTasks, item.overdueTasks)
+                            )}
                           </div>
                         )}
                       </div>
@@ -3520,6 +3552,7 @@ const [showNewReq,  setShowNewReq]  = useState(false)
                     <button
                       onClick={() => {
                         setSelectedId(null)
+                        setSelectedMonthKey(null)
                         setSelectedClientName(null)
                         setExpandedMonths(new Set())
                         setExpandedMonthClients(new Set())
@@ -3532,13 +3565,23 @@ const [showNewReq,  setShowNewReq]  = useState(false)
                     </button>
                     <h1 className="text-sm font-bold text-gray-900 leading-tight truncate">
                       {selectedBundle.package_name ?? selectedBundle.service ?? selectedBundle.title}
-                      {fmtMonthRange(selectedBundle.start_date, selectedBundle.end_date) && (
-                        <span className="ml-1.5 text-[11px] font-medium text-gray-400">
-                          {fmtMonthRange(selectedBundle.start_date, selectedBundle.end_date)}
+                      {selectedMonthKey && (
+                        <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-blue-100 text-blue-800 border border-blue-200">
+                          <Calendar className="w-3 h-3 text-blue-600" />
+                          {selectedBundle.viewing_month_label || (selectedMonthKey === "unscheduled" ? "Unscheduled" : selectedMonthKey)}
                         </span>
                       )}
                     </h1>
                     <StatusBadge status={selectedBundle.status}/>
+                    {selectedMonthKey && (
+                      <button
+                        onClick={() => setSelectedMonthKey(null)}
+                        className="text-[10px] text-blue-600 hover:text-blue-800 font-medium underline"
+                        title="Show all deliverables across all dates"
+                      >
+                        All Periods
+                      </button>
+                    )}
                     <button
                       onClick={() => router.push(`/work/contracts/${selectedBundle.id}`)}
                       className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-800 font-semibold bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-full transition-colors flex-shrink-0"
@@ -3549,7 +3592,11 @@ const [showNewReq,  setShowNewReq]  = useState(false)
                   <p className="text-[11px] text-gray-400 leading-tight mt-0.5">
                     {selectedBundle.client_name}
                     {" · "}{fmtMoney(selectedBundle.value, selectedBundle.currency)}
-                    {selectedBundle.start_date && ` · ${fmtMonthRange(selectedBundle.start_date, selectedBundle.end_date)}`}
+                    {selectedBundle.start_date && (
+                      <span className="ml-1 text-gray-500 font-medium">
+                        · Contract Period: {fmtMonthRange(selectedBundle.start_date, selectedBundle.end_date)}
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -3596,14 +3643,16 @@ const [showNewReq,  setShowNewReq]  = useState(false)
             <ContractsOverviewDashboard
               bundles={bundles}
               stats={stats}
-              onSelectContract={(id) => {
+              onSelectContract={(id, monthKey) => {
                 setSelectedId(id)
+                setSelectedMonthKey(monthKey ?? null)
                 const b = bundles.find(x => x.id === id)
                 if (b) {
                   setSelectedClientName(b.client_name)
-                  const mInfo = resolveContractMonth(b)
-                  setExpandedMonths(new Set([mInfo.key]))
-                  setExpandedMonthClients(new Set([`${mInfo.key}_${b.client_name}`]))
+                  if (monthKey) {
+                    setExpandedMonths(new Set([monthKey]))
+                    setExpandedMonthClients(new Set([`${monthKey}_${b.client_name}`]))
+                  }
                 }
               }}
               onOpenNewRequest={() => setShowNewReq(true)}
@@ -3617,6 +3666,8 @@ const [showNewReq,  setShowNewReq]  = useState(false)
             <ContractDashboard
               bundle={selectedBundle}
               loading={loadingBundle}
+              selectedMonth={selectedMonthKey}
+              onSelectMonth={(m) => setSelectedMonthKey(m)}
               onAddDeliverable={() => setShowAddDelTab(true)}
               onManageDeliverables={() => router.push(`/work/contracts/deliverables${selectedId ? `?contractId=${selectedId}` : ""}`)}
             />
@@ -3629,7 +3680,7 @@ const [showNewReq,  setShowNewReq]  = useState(false)
         open={showAddDelTab}
         contractId={selectedId ?? 0}
         onClose={() => setShowAddDelTab(false)}
-        onCreated={() => { setShowAddDelTab(false); setAddDelTabKey(k => k + 1); loadSelectedBundle() }}
+        onCreated={() => { setShowAddDelTab(false); setAddDelTabKey(k => k + 1); loadSelectedBundle(); loadBundles() }}
       />
 
       <NewRequestDialog

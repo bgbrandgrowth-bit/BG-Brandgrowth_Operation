@@ -528,10 +528,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/weekly-staff/{id}/submit', [WeeklyStaffReportController::class, 'submit']);
         Route::post('/weekly-staff/{id}/approve', [WeeklyStaffReportController::class, 'approve']);
         Route::post('/weekly-staff/{id}/reject', [WeeklyStaffReportController::class, 'reject']);
+        Route::get('/weekly-staff/{staffId}/export/pptx', [WeeklyStaffReportController::class, 'exportPptx']);
+        Route::get('/weekly/staff/{staffId}/export/pptx', [WeeklyStaffReportController::class, 'exportPptx']);
 
         // ── Weekly Team Reports ────────────────────────────────────────────
         Route::get('/weekly-team', [WeeklyTeamReportController::class, 'index']);
         Route::post('/weekly-team/generate', [WeeklyTeamReportController::class, 'generate']);
+        Route::get('/weekly-team/export/pptx', [WeeklyTeamReportController::class, 'exportPptx']);
         Route::post('/weekly-team/staff-reflections', [WeeklyTeamReportController::class, 'updateStaffReflections']);
         Route::get('/weekly-team/{id}', [WeeklyTeamReportController::class, 'show']);
         Route::patch('/weekly-team/{id}', [WeeklyTeamReportController::class, 'update']);
@@ -735,16 +738,60 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/consulting-sessions/{trainingConsultingSession}', [TrainingConsultingSessionController::class, 'update']);
         Route::delete('/consulting-sessions/{trainingConsultingSession}', [TrainingConsultingSessionController::class, 'destroy']);
 
+        // Knowledge share categories direct alias
+        Route::get('/categories', [KnowledgeShareController::class, 'categories']);
+
+        // Knowledge Shares (plural and singular endpoints)
         Route::get('/knowledge-shares', [KnowledgeShareController::class, 'index']);
         Route::get('/knowledge-shares/categories', [KnowledgeShareController::class, 'categories']);
         Route::get('/knowledge-shares/my-kpi', [KnowledgeShareController::class, 'myKpi']);
         Route::post('/knowledge-shares', [KnowledgeShareController::class, 'store']);
+        Route::post('/knowledge-shares/new', [KnowledgeShareController::class, 'store']);
         Route::get('/knowledge-shares/{knowledgeShare}', [KnowledgeShareController::class, 'show']);
         Route::put('/knowledge-shares/{knowledgeShare}', [KnowledgeShareController::class, 'update']);
         Route::delete('/knowledge-shares/{knowledgeShare}', [KnowledgeShareController::class, 'destroy']);
         Route::post('/knowledge-shares/{knowledgeShare}/download', [KnowledgeShareController::class, 'download']);
         Route::post('/knowledge-shares/{knowledgeShare}/like', [KnowledgeShareController::class, 'toggleLike']);
+
+        // Singular alias: /training/knowledge-share/*
+        Route::get('/knowledge-share', [KnowledgeShareController::class, 'index']);
+        Route::get('/knowledge-share/categories', [KnowledgeShareController::class, 'categories']);
+        Route::get('/knowledge-share/my-kpi', [KnowledgeShareController::class, 'myKpi']);
+        Route::post('/knowledge-share', [KnowledgeShareController::class, 'store']);
+        Route::post('/knowledge-share/new', [KnowledgeShareController::class, 'store']);
+        Route::get('/knowledge-share/{knowledgeShare}', [KnowledgeShareController::class, 'show']);
+        Route::put('/knowledge-share/{knowledgeShare}', [KnowledgeShareController::class, 'update']);
+        Route::delete('/knowledge-share/{knowledgeShare}', [KnowledgeShareController::class, 'destroy']);
+        Route::post('/knowledge-share/{knowledgeShare}/download', [KnowledgeShareController::class, 'download']);
+        Route::post('/knowledge-share/{knowledgeShare}/like', [KnowledgeShareController::class, 'toggleLike']);
     });
+
+    // Top-level /api/knowledge-shares and /api/knowledge-share aliases
+    Route::prefix('knowledge-shares')->group(function () {
+        Route::get('/', [KnowledgeShareController::class, 'index']);
+        Route::get('/categories', [KnowledgeShareController::class, 'categories']);
+        Route::get('/my-kpi', [KnowledgeShareController::class, 'myKpi']);
+        Route::post('/', [KnowledgeShareController::class, 'store']);
+        Route::post('/new', [KnowledgeShareController::class, 'store']);
+        Route::get('/{knowledgeShare}', [KnowledgeShareController::class, 'show']);
+        Route::put('/{knowledgeShare}', [KnowledgeShareController::class, 'update']);
+        Route::delete('/{knowledgeShare}', [KnowledgeShareController::class, 'destroy']);
+        Route::post('/{knowledgeShare}/download', [KnowledgeShareController::class, 'download']);
+        Route::post('/{knowledgeShare}/like', [KnowledgeShareController::class, 'toggleLike']);
+    });
+    Route::prefix('knowledge-share')->group(function () {
+        Route::get('/', [KnowledgeShareController::class, 'index']);
+        Route::get('/categories', [KnowledgeShareController::class, 'categories']);
+        Route::get('/my-kpi', [KnowledgeShareController::class, 'myKpi']);
+        Route::post('/', [KnowledgeShareController::class, 'store']);
+        Route::post('/new', [KnowledgeShareController::class, 'store']);
+        Route::get('/{knowledgeShare}', [KnowledgeShareController::class, 'show']);
+        Route::put('/{knowledgeShare}', [KnowledgeShareController::class, 'update']);
+        Route::delete('/{knowledgeShare}', [KnowledgeShareController::class, 'destroy']);
+        Route::post('/{knowledgeShare}/download', [KnowledgeShareController::class, 'download']);
+        Route::post('/{knowledgeShare}/like', [KnowledgeShareController::class, 'toggleLike']);
+    });
+    Route::get('/categories', [KnowledgeShareController::class, 'categories']);
 
     // ── Finance Module ────────────────────────────────────────────────────────
     Route::prefix('finance')->middleware('permission:finance.view,finance.dashboard.view,finance.income.view,finance.expense.view,finance.receivables.view,finance.payables.view,finance.categories.manage,finance.reports.view,finance.reports.generate,finance.reports.finalize,finance.reports.edit')->group(function () {

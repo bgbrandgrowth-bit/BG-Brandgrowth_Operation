@@ -15,6 +15,8 @@
 
 | Version | Release Date & Time | Milestone Document | Key Scope |
 | :---: | :---: | :--- | :--- |
+| **v1.7.0** | 2026-10-08 14:40 UTC+7 | [RELEASE-V1.7.0-WEEKLY-REPORTS-WORKLOAD-SYNC-CONTRACT-DELIVERABLE-GROUPING.md](./RELEASE-V1.7.0-WEEKLY-REPORTS-WORKLOAD-SYNC-CONTRACT-DELIVERABLE-GROUPING.md) | Weekly Team/Staff Reports Workload & Task Scoping Sync (88 tasks / 16 deliverables), Automated PPTX Generation Suite, Contract Deliverables & Inbox Grouping Overhaul |
+| **v1.6.0** | 2026-10-02 15:30 UTC+7 | [RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md](./RELEASE-V1.6.0-SIDEBAR-RBAC-AND-NAVIGATION-ALIGNMENT.md) | Sidebar Redesign, RBAC Realignment & Navigation Standardisation |
 | **v1.5.0** | 2026-10-01 10:25 UTC+7 | [RELEASE-V1.5.0-CONTRACTS-MANAGEMENT-AND-WORK-OPTIMIZATION.md](./RELEASE-V1.5.0-CONTRACTS-MANAGEMENT-AND-WORK-OPTIMIZATION.md) | Contracts Manage Elevation, Multi-Worker Server (`PHP_CLI_SERVER_WORKERS=8`), N+1 Query Elimination (637 $\rightarrow$ 7 queries), Sub-Route Page Caching |
 | **v1.4.0** | 2026-10-01 02:30 UTC+7 | [RELEASE-V1.4.0-FINANCE-HUB-AND-SPEED-OPTIMIZATION.md](./RELEASE-V1.4.0-FINANCE-HUB-AND-SPEED-OPTIMIZATION.md) | Centralized Finance & Treasury Hub, 2-tier sticky nav, full-width UI, query caching |
 | **v1.3.0** | 2026-09-30 18:00 UTC+7 | [RELEASE-V1.3.0-REPORTS-HUB-AND-SPEED-OPTIMIZATION.md](./RELEASE-V1.3.0-REPORTS-HUB-AND-SPEED-OPTIMIZATION.md) | Master Reports Hub, BI & operations analytics, DOM flattening, query caching |

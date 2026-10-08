@@ -1096,9 +1096,9 @@ function ViewDialog({
               {share.user ? getUserInitials(share.user.name) : "?"}
             </div>
             <div>
-              <p className="text-sm font-medium">{share.user?.name}</p>
+              <p className="text-sm font-medium">{share.user?.name || "Team Member"}</p>
               <p className="text-xs text-muted-foreground">
-                {share.user?.position} · {share.user?.department}
+                {[share.user?.position, share.user?.department].filter(Boolean).join(" · ") || "Team Member"}
               </p>
             </div>
             <div className="ml-auto text-xs text-muted-foreground">
@@ -1341,14 +1341,32 @@ export default function KnowledgePage() {
         timeFilter === "month"  ? { month, year } :
         timeFilter === "custom" ? { date_from: dateFrom || undefined, date_to: dateTo || undefined } :
         {}
-      const [sharesRes, kpiRes, catsRes] = await Promise.all([
+      const [sharesRes, kpiRes, catsRes] = await Promise.allSettled([
         knowledgeApi.list({ category: activeCategory, search, ...timeParams }),
         knowledgeApi.myKpi(),
         knowledgeApi.categories({ search, ...timeParams }),
       ])
-      setShares(sharesRes?.data ?? sharesRes ?? [])
-      setKpi(kpiRes)
-      setCategories(catsRes)
+
+      if (sharesRes.status === "fulfilled" && sharesRes.value) {
+        const val = sharesRes.value
+        setShares(Array.isArray(val?.data) ? val.data : Array.isArray(val) ? val : [])
+      } else if (sharesRes.status === "rejected") {
+        console.error("Failed to load knowledge shares:", sharesRes.reason)
+        setError(sharesRes.reason?.message || "Failed to load knowledge shares.")
+        setShares([])
+      } else {
+        setShares([])
+      }
+
+      if (kpiRes.status === "fulfilled" && kpiRes.value) {
+        setKpi(kpiRes.value)
+      }
+
+      if (catsRes.status === "fulfilled" && Array.isArray(catsRes.value)) {
+        setCategories(catsRes.value)
+      } else {
+        setCategories([])
+      }
     } catch (e: any) {
       setError(e.message || "Failed to load knowledge shares.")
     } finally {
@@ -1386,11 +1404,12 @@ export default function KnowledgePage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  const totalFilteredCount = categories.reduce((sum, c) => sum + c.count, 0)
+  const safeCategories = Array.isArray(categories) ? categories : []
+  const totalFilteredCount = safeCategories.reduce((sum, c) => sum + (c?.count ?? 0), 0)
 
   const allCategories = [
     { category: "All", count: totalFilteredCount },
-    ...categories,
+    ...safeCategories,
   ]
 
   return (

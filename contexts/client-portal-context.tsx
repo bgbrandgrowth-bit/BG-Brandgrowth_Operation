@@ -169,6 +169,7 @@ interface PortalContextValue {
   refreshAll: () => void
   refreshContracts: () => void
   refreshInvoices: () => void
+  refreshRequests: () => void
 
   // Requests
   requests: PortalRequest[]
@@ -350,7 +351,7 @@ export function ClientPortalProvider({ children }: { children: React.ReactNode }
         token, isAuthenticated: !!token, login, logout,
         client, projects, contracts, invoices, loading, error,
         notifications, unreadCount, markRead, markAllRead, pushNotification,
-        refreshAll: fetchAll, refreshContracts, refreshInvoices,
+        refreshAll: silentRefresh, refreshContracts, refreshInvoices, refreshRequests,
         requests,
       }}
     >

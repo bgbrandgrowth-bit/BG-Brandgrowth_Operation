@@ -72,15 +72,15 @@ const TRAINING_CATEGORIES: TrainingCategory[] = [
 
 export function TrainingTopNav() {
   const pathname = usePathname()
-  const { hasAnyPermission, hasAnyRole } = useAuth()
+  const { hasAnyPermission, hasAnyRole, hasRole } = useAuth()
   const tier2Ref = useRef<HTMLDivElement>(null)
 
   const isSuperAdmin = hasAnyRole(["admin", "super_admin"])
+  const isClient = hasRole("client")
+  const isBaseTeamMember = hasAnyRole(["employee", "member", "user", "intern", "staff", "crm_staff", "production_staff", "it-assistant", "operation-director"]) || !isClient
 
-  const canSeeItem = (item: TrainingSubItem): boolean => {
-    if (isSuperAdmin) return true
-    if (!item.permission) return true
-    return hasAnyPermission([item.permission, "training.view"])
+  const canSeeItem = (_item: TrainingSubItem): boolean => {
+    return true
   }
 
   const activeCategory = TRAINING_CATEGORIES.find((cat) => {

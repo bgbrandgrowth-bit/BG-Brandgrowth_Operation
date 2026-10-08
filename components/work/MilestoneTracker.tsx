@@ -141,10 +141,11 @@ interface MilestoneTrackerProps {
   contractEnd?: string | null;
   canEdit?: boolean;
   deliverables?: ProdDeliverable[];
+  selectedMonth?: string | null;
 }
 
 export function MilestoneTracker({
-  contractId, contractStart = null, contractEnd = null, canEdit = false, deliverables = [],
+  contractId, contractStart = null, contractEnd = null, canEdit = false, deliverables = [], selectedMonth = null,
 }: MilestoneTrackerProps) {
   const [milestones, setMilestones] = useState<ProdMilestone[]>([]);
   const [loading, setLoading]       = useState(true);
@@ -155,13 +156,13 @@ export function MilestoneTracker({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await milestoneApi.list(contractId);
+      const data = await milestoneApi.list(contractId, { month: selectedMonth ?? undefined });
       const list = Array.isArray(data) ? data : [];
       setMilestones(list);
     } finally {
       setLoading(false);
     }
-  }, [contractId]);
+  }, [contractId, selectedMonth]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -191,8 +192,14 @@ export function MilestoneTracker({
     setMilestones(prev => prev.map(x => x.id === m.id ? updated as ProdMilestone : x));
   }
 
-  // Derive rows: deliverables first (sorted by due_date), then manual milestones
-  const deliverableRows = deliverables
+  // Derive rows: deliverables first (scoped by selectedMonth and sorted by due_date), then manual milestones
+  const deliverableRows = (selectedMonth && selectedMonth !== 'all'
+    ? deliverables.filter(d => {
+        if (selectedMonth === 'unscheduled') return !d.due_date;
+        const dMonth = String(d.due_date || '').slice(0, 7);
+        return dMonth === selectedMonth;
+      })
+    : deliverables)
     .slice()
     .sort((a, b) => {
       if (!a.due_date && !b.due_date) return (a.id - b.id);

@@ -154,32 +154,16 @@ class WeeklyTeamReportController extends Controller
             });
         }
 
-        // Deliverables belonging to selected week:
-        // 1. Completed in this week (completed_at between periodStart and periodEnd)
-        // 2. OR Due in this week
-        // 3. OR Requested in this week
-        // 4. OR Updated/Activity in this week
-        // 5. OR Active (in_progress, review, pending) requested on/before weekEnd and not completed before periodStart
-        $deliverablesQuery->where(function ($q) use ($periodStart, $periodEnd, $weekStart, $weekEnd) {
-            $wStartStr = $weekStart->toDateString();
-            $wEndStr   = $weekEnd->toDateString();
+        // Authoritative Weekly Team Report Rule:
+        // DELIVERABLES must be included ONLY when:
+        // deliverable.due_date >= weekStart AND deliverable.due_date <= weekEnd
+        $wStartStr = $weekStart->toDateString();
+        $wEndStr   = $weekEnd->toDateString();
 
-            $q->whereBetween('completed_at', [$periodStart, $periodEnd])
-              ->orWhereBetween('due_date', [$wStartStr, $wEndStr])
-              ->orWhereBetween('request_date', [$wStartStr, $wEndStr])
-              ->orWhereBetween('updated_at', [$periodStart, $periodEnd])
-              ->orWhere(function ($sub) use ($periodStart, $wEndStr) {
-                  $sub->whereNotIn('status', ['done', 'completed', 'cancelled'])
-                      ->where(function ($comp) use ($periodStart) {
-                          $comp->whereNull('completed_at')->orWhere('completed_at', '>=', $periodStart);
-                      })
-                      ->where(function ($reqQ) use ($wEndStr) {
-                          $reqQ->whereNull('request_date')->orWhere('request_date', '<=', $wEndStr);
-                      });
-              });
-        })
-        ->orderBy('due_date', 'asc')
-        ->orderBy('id', 'asc');
+        $deliverablesQuery->where('due_date', '>=', $wStartStr)
+            ->where('due_date', '<=', $wEndStr)
+            ->orderBy('due_date', 'asc')
+            ->orderBy('id', 'asc');
 
         $rawDeliverables = $deliverablesQuery->get();
 
@@ -189,30 +173,29 @@ class WeeklyTeamReportController extends Controller
             $isCompletedInWeek = $d->completed_at &&
                                  Carbon::parse($d->completed_at)->between($periodStart, $periodEnd);
 
-            $completedAfterWeek = $d->completed_at &&
-                                  Carbon::parse($d->completed_at)->gt($periodEnd);
+            $isPastWeek = Carbon::now()->gt($periodEnd);
+            $isPastDueDate = $d->due_date && (
+                $isPastWeek
+                    ? Carbon::parse($d->due_date)->lte($periodEnd)
+                    : Carbon::parse($d->due_date)->lt(Carbon::today())
+            );
 
-            $completedBeforeWeek = $d->completed_at &&
-                                   Carbon::parse($d->completed_at)->lt($periodStart);
+            $isDone = in_array($dStatus, ['done', 'completed']) || $isCompletedInWeek;
+            $isCancelled = $dStatus === 'cancelled';
 
-            $isOverdue = !$isCompletedInWeek &&
-                         !$completedAfterWeek &&
-                         !$completedBeforeWeek &&
-                         !in_array($dStatus, ['done', 'completed', 'cancelled']) &&
-                         $d->due_date &&
-                         Carbon::parse($d->due_date)->lt($periodEnd);
+            $isOverdue = !$isDone && !$isCancelled && ($dStatus === 'overdue' || $isPastDueDate);
 
             $displayStatus = $dStatus;
-            if ($isCompletedInWeek || in_array($dStatus, ['done', 'completed'])) {
+            if ($isDone) {
                 $displayStatus = 'completed';
             } elseif ($isOverdue) {
                 $displayStatus = 'overdue';
-            } elseif ($completedAfterWeek || in_array($dStatus, ['in_progress', 'review'])) {
-                $displayStatus = 'in_progress';
             } elseif ($dStatus === 'pending') {
                 $displayStatus = 'pending';
-            } elseif ($dStatus === 'cancelled') {
+            } elseif ($isCancelled) {
                 $displayStatus = 'cancelled';
+            } else {
+                $displayStatus = 'in_progress';
             }
 
             $daysRemaining = null;
@@ -277,7 +260,7 @@ class WeeklyTeamReportController extends Controller
             ];
         })->values()->all();
 
-        // ── Fetch ALL tasks (completed & in-progress, linked or standalone) ──
+        // ── Fetch ALL tasks strictly scoped to due_date in the selected week ──
         $wStartStr = $weekStart->toDateString();
         $wEndStr   = $weekEnd->toDateString();
 
@@ -297,43 +280,34 @@ class WeeklyTeamReportController extends Controller
             });
         }
 
-        // Strict date filtering: tasks with completion, update, due, time log, or creation within selected week
-        $prodTasksForWeek = $prodTasksQuery->where(function ($q) use ($periodStart, $periodEnd, $wStartStr, $wEndStr) {
-            $q->whereBetween('completed_at', [$periodStart, $periodEnd])
-              ->orWhere(function ($sq) use ($periodStart, $periodEnd) {
-                  $sq->whereIn('status', ['done', 'completed'])
-                     ->whereBetween('updated_at', [$periodStart, $periodEnd]);
-              })
-              ->orWhereBetween('due_date', [$wStartStr, $wEndStr])
-              ->orWhereBetween('created_at', [$periodStart, $periodEnd])
-              ->orWhereHas('deliverable', function ($dq) use ($periodStart, $periodEnd) {
-                  $dq->whereBetween('completed_at', [$periodStart, $periodEnd]);
-              })
-              ->orWhere(function ($tq) use ($wStartStr, $wEndStr) {
-                  $tq->whereIn('id', function ($lq) use ($wStartStr, $wEndStr) {
-                      $lq->select('prod_task_id')
-                         ->from('prod_time_logs')
-                         ->whereBetween('logged_at', [$wStartStr, $wEndStr]);
-                  });
-              })
-              ->orWhere(function ($sub) use ($wStartStr, $wEndStr) {
-                  $sub->whereIn('status', ['in_progress', 'review', 'pending'])
-                      ->whereBetween('due_date', [$wStartStr, $wEndStr]);
-              });
-        })
-        ->get();
+        // Authoritative Weekly Team Report Rule:
+        // Tasks must belong to the week's Deliverables, OR be standalone tasks due in the week
+        $weeklyDeliverableIds = collect($formattedDeliverables)->pluck('id')->filter()->all();
+
+        $prodTasksForWeek = $prodTasksQuery
+            ->where(function ($q) use ($weeklyDeliverableIds, $wStartStr, $wEndStr) {
+                if (!empty($weeklyDeliverableIds)) {
+                    $q->whereIn('prod_deliverable_id', $weeklyDeliverableIds)
+                      ->orWhere(function ($sq) use ($wStartStr, $wEndStr) {
+                          $sq->whereNull('prod_deliverable_id')
+                             ->where('due_date', '>=', $wStartStr)
+                             ->where('due_date', '<=', $wEndStr);
+                      });
+                } else {
+                    $q->where('due_date', '>=', $wStartStr)
+                      ->where('due_date', '<=', $wEndStr);
+                }
+            })
+            ->orderBy('due_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
         // 2. Daily Tasks / My Day Entries (Task model)
         $dailyTasksQuery = Task::whereIn('user_id', $staffIds)
-            ->where(function ($q) use ($periodStart, $periodEnd, $wStartStr, $wEndStr) {
-                $q->whereBetween('completed_at', [$periodStart, $periodEnd])
-                  ->orWhereBetween('due_date', [$wStartStr, $wEndStr])
-                  ->orWhereBetween('created_at', [$periodStart, $periodEnd])
-                  ->orWhere(function ($sq) use ($periodStart, $periodEnd) {
-                      $sq->where('is_completed', true)
-                         ->whereBetween('updated_at', [$periodStart, $periodEnd]);
-                  });
-            })
+            ->where('due_date', '>=', $wStartStr)
+            ->where('due_date', '<=', $wEndStr)
+            ->orderBy('due_date', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         // Format Production Tasks
@@ -358,18 +332,26 @@ class WeeklyTeamReportController extends Controller
             $tStatus = strtolower(trim((string) $t->status));
             $isDone  = in_array($tStatus, ['done', 'completed']);
 
-            $isCompletedInWeek  = $t->completed_at && Carbon::parse($t->completed_at)->between($periodStart, $periodEnd);
-            $completedAfterWeek  = $t->completed_at && Carbon::parse($t->completed_at)->gt($periodEnd);
-            $completedBeforeWeek = $t->completed_at && Carbon::parse($t->completed_at)->lt($periodStart);
+            $isPastWeek = Carbon::now()->gt($periodEnd);
+            $isPastDueDate = $t->due_date && (
+                $isPastWeek
+                    ? Carbon::parse($t->due_date)->lte($periodEnd)
+                    : Carbon::parse($t->due_date)->lt(Carbon::today())
+            );
 
-            $isOverdue = !$isDone && !$completedBeforeWeek && $tStatus !== 'cancelled' && $t->due_date && Carbon::parse($t->due_date)->lt($periodEnd);
+            $isCancelled = $tStatus === 'cancelled';
+            $isOverdue = !$isDone && !$isCancelled && ($tStatus === 'overdue' || $isPastDueDate);
 
             $displayStatus = $tStatus;
-            if ($isDone || $isCompletedInWeek) {
+            if ($isDone) {
                 $displayStatus = 'completed';
             } elseif ($isOverdue) {
                 $displayStatus = 'overdue';
-            } elseif ($completedAfterWeek || in_array($tStatus, ['in_progress', 'review'])) {
+            } elseif ($isCancelled) {
+                $displayStatus = 'cancelled';
+            } elseif ($tStatus === 'pending') {
+                $displayStatus = 'pending';
+            } else {
                 $displayStatus = 'in_progress';
             }
 
@@ -416,6 +398,29 @@ class WeeklyTeamReportController extends Controller
             $dtStatus = strtolower(trim((string) $dt->status));
             $isDone = (bool)$dt->is_completed || in_array($dtStatus, ['done', 'completed']);
 
+            $isPastWeek = Carbon::now()->gt($periodEnd);
+            $isPastDueDate = $dt->due_date && (
+                $isPastWeek
+                    ? Carbon::parse($dt->due_date)->lte($periodEnd)
+                    : Carbon::parse($dt->due_date)->lt(Carbon::today())
+            );
+
+            $isCancelled = $dtStatus === 'cancelled';
+            $isOverdue = !$isDone && !$isCancelled && ($dtStatus === 'overdue' || $isPastDueDate);
+
+            $displayStatus = $dtStatus;
+            if ($isDone) {
+                $displayStatus = 'completed';
+            } elseif ($isOverdue) {
+                $displayStatus = 'overdue';
+            } elseif ($isCancelled) {
+                $displayStatus = 'cancelled';
+            } elseif ($dtStatus === 'pending') {
+                $displayStatus = 'pending';
+            } else {
+                $displayStatus = 'in_progress';
+            }
+
             $actDate = null;
             if ($dt->completed_at && Carbon::parse($dt->completed_at)->between($periodStart, $periodEnd)) {
                 $actDate = Carbon::parse($dt->completed_at)->format('Y-m-d');
@@ -429,7 +434,6 @@ class WeeklyTeamReportController extends Controller
                 $actDate = $wStartStr;
             }
 
-            $displayStatus = $isDone ? 'completed' : ($dtStatus ?: 'in_progress');
             $effCompletedAt = $dt->completed_at ?? ($isDone ? $dt->updated_at : null);
 
             return [
@@ -451,9 +455,16 @@ class WeeklyTeamReportController extends Controller
             ];
         });
 
-        // Merge both Production Tasks and Daily Tasks for the week
+        // Merge both Production Tasks and Daily Tasks for the week, sorted Due Date ASC, then Title ASC
         $formattedTasks = $formattedProdTasks->concat($formattedDailyTasks)
-            ->sortBy(fn($item) => $item['completed_date'] . '_' . $item['title'])
+            ->sort(function ($a, $b) {
+                $dueA = $a['due_date'] ?? '9999-99-99';
+                $dueB = $b['due_date'] ?? '9999-99-99';
+                if ($dueA !== $dueB) {
+                    return strcmp($dueA, $dueB);
+                }
+                return strcmp($a['title'] ?? '', $b['title'] ?? '');
+            })
             ->values()
             ->all();
 
@@ -464,25 +475,18 @@ class WeeklyTeamReportController extends Controller
                 return $t['assignee_id'] == $member->id;
             });
 
-            // Also check pivot assignees if not matched by main assignee_id
-            $pivotTaskIds = ProdTask::whereHas('assignees', fn($aq) => $aq->where('users.id', $member->id))
-                ->pluck('id')->all();
-            
-            if (!empty($pivotTaskIds)) {
-                $extraTasks = collect($formattedTasks)->filter(function ($t) use ($pivotTaskIds, $member) {
-                    return ($t['task_type'] ?? '') === 'production' && in_array($t['raw_id'] ?? null, $pivotTaskIds) && $t['assignee_id'] != $member->id;
-                });
-                $memberTasks = $memberTasks->concat($extraTasks)->unique('id');
-            }
-
             $assignedCount   = $memberTasks->count();
             $completedCount  = $memberTasks->filter(fn($t) => in_array($t['status'], ['completed', 'done']))->count();
             $inProgressCount = $memberTasks->filter(fn($t) => in_array($t['status'], ['in_progress', 'review']))->count();
             $overdueCount    = $memberTasks->filter(fn($t) => $t['status'] === 'overdue')->count();
             $blockedCount    = $memberTasks->filter(fn($t) => !empty($t['blocked_flag']))->count();
 
-            $deliverablesDoneCount = collect($formattedDeliverables)
-                ->filter(fn($d) => in_array($d['status'], ['completed', 'done']) && ($d['assigned_staff_id'] == $member->id || $d['assigned_to'] == $member->id))
+            $memberDeliverables = collect($formattedDeliverables)->filter(function ($d) use ($member) {
+                return ($d['assigned_staff_id'] == $member->id || $d['assigned_to'] == $member->id);
+            });
+            $deliverablesCount = $memberDeliverables->count();
+            $deliverablesDoneCount = $memberDeliverables
+                ->filter(fn($d) => in_array($d['status'], ['completed', 'done']))
                 ->count();
 
             $minutesLogged = DB::table('prod_time_logs')
@@ -502,6 +506,7 @@ class WeeklyTeamReportController extends Controller
                 'in_progress_tasks'      => $inProgressCount,
                 'overdue_tasks'          => $overdueCount,
                 'blocked_tasks'          => $blockedCount,
+                'deliverables_count'     => $deliverablesCount,
                 'completed_deliverables' => $deliverablesDoneCount,
                 'time_logged_minutes'    => (int) $minutesLogged,
                 'completion_rate'        => $completionRate,
@@ -509,7 +514,11 @@ class WeeklyTeamReportController extends Controller
             ];
         }
 
-        $totalTasksAssignedTotal = collect($teamWorkload)->sum('assigned_tasks');
+        $totalTasksAssignedTotal = count($formattedTasks);
+        $tasksCompletedTotal     = collect($formattedTasks)->filter(fn($t) => in_array($t['status'], ['completed', 'done']))->count();
+        $tasksOverdue            = collect($formattedTasks)->filter(fn($t) => $t['status'] === 'overdue')->count();
+        $deliverablesDoneTotal   = collect($formattedDeliverables)->filter(fn($d) => in_array($d['status'], ['completed', 'done']))->count();
+
         foreach ($teamWorkload as &$tw) {
             $tw['workload_pct'] = $totalTasksAssignedTotal > 0 ? (int) round(($tw['assigned_tasks'] / $totalTasksAssignedTotal) * 100) : 0;
         }
@@ -518,9 +527,7 @@ class WeeklyTeamReportController extends Controller
         // Sort by assigned tasks descending
         usort($teamWorkload, fn($a, $b) => $b['assigned_tasks'] <=> $a['assigned_tasks'] ?: $b['completed_tasks'] <=> $a['completed_tasks']);
 
-        $deliverablesDoneTotal = collect($formattedDeliverables)->filter(fn($d) => in_array($d['status'], ['completed', 'done']))->count();
-        $tasksCompletedTotal   = collect($formattedTasks)->filter(fn($t) => in_array($t['status'], ['completed', 'done']))->count();
-        $totalTimeLogged       = (int) DB::table('prod_time_logs')
+        $totalTimeLogged = (int) DB::table('prod_time_logs')
             ->whereIn('user_id', $staffIds)
             ->whereBetween('logged_at', [$periodStart, $periodEnd])
             ->sum('minutes');
@@ -534,8 +541,6 @@ class WeeklyTeamReportController extends Controller
         $tasksCreated = ProdTask::whereBetween('created_at', [$periodStart, $periodEnd])
             ->whereIn('assignee_id', $staffIds)
             ->count();
-
-        $tasksOverdue = collect($formattedTasks)->filter(fn($t) => $t['status'] === 'overdue')->count();
 
         $blockedItems = collect($formattedTasks)->filter(fn($t) => !empty($t['blocked_flag']))->count();
 
@@ -622,9 +627,7 @@ class WeeklyTeamReportController extends Controller
             'completed_deliverables' => $formattedDeliverables,
         ];
 
-        $dueThisWeek = ProdTask::whereIn('assignee_id', $staffIds)
-            ->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-            ->count();
+        $dueThisWeek = count($formattedTasks);
 
         $timeline = [
             'due_this_week'       => $dueThisWeek,
@@ -692,6 +695,21 @@ class WeeklyTeamReportController extends Controller
             ];
         })->values()->all();
 
+        $kpisData = [
+            'total'                => count($formattedDeliverables),
+            'active_staff'         => $capacity['total_staff'],
+            'on_leave'             => $capacity['on_leave'],
+            'tasks_assigned'       => $totalTasksAssignedTotal,
+            'completed_tasks'      => $tasksCompletedTotal,
+            'deliverables_done'    => $deliverablesDoneTotal,
+            'hours_logged_minutes' => $totalTimeLogged,
+            'completion_rate'      => $overallCompletionRate,
+            'new_requests'         => $newRequests,
+            'tasks_created'        => $tasksCreated,
+            'tasks_overdue'        => $tasksOverdue,
+            'blocked_items'        => $blockedItems,
+        ];
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -701,19 +719,24 @@ class WeeklyTeamReportController extends Controller
                 'users'                  => $staffMembers,
                 'customers'              => $customers->map(fn($c) => ['id' => $c->id, 'name' => $c->company_name]),
                 'types'                  => $types,
-                'kpis'                   => [
-                    'total'                => count($formattedDeliverables),
-                    'active_staff'         => $capacity['total_staff'],
-                    'on_leave'             => $capacity['on_leave'],
-                    'tasks_assigned'       => $totalTasksAssignedTotal,
-                    'completed_tasks'      => $tasksCompletedTotal,
-                    'deliverables_done'    => $deliverablesDoneTotal,
-                    'hours_logged_minutes' => $totalTimeLogged,
-                    'completion_rate'      => $overallCompletionRate,
-                    'new_requests'         => $newRequests,
-                    'tasks_created'        => $tasksCreated,
-                    'tasks_overdue'        => $tasksOverdue,
-                    'blocked_items'        => $blockedItems,
+                'kpis'                   => $kpisData,
+                'taskSummary'            => [
+                    'total'           => $totalTasksAssignedTotal,
+                    'completed'       => $tasksCompletedTotal,
+                    'in_progress'     => max(0, $totalTasksAssignedTotal - $tasksCompletedTotal - $tasksOverdue),
+                    'overdue'         => $tasksOverdue,
+                    'completion_rate' => $overallCompletionRate,
+                ],
+                'deliverableSummary'     => [
+                    'total'           => count($formattedDeliverables),
+                    'completed'       => $deliverablesDoneTotal,
+                    'status_counts'   => $statusCounts,
+                ],
+                'teamSummary'            => [
+                    'total_staff'     => $capacity['total_staff'],
+                    'available_staff' => $capacity['available_staff'],
+                    'on_leave'        => $capacity['on_leave'],
+                    'team_workload'   => $teamWorkload,
                 ],
                 'charts' => [
                     'trend'    => $trendDataset,
@@ -851,5 +874,76 @@ class WeeklyTeamReportController extends Controller
         }
 
         return response()->json(['success' => true, 'message' => 'Staff reflections saved successfully.']);
+    }
+
+    public function exportPptx(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        $res = $this->generate($request);
+        $resData = json_decode($res->getContent(), true);
+        if (empty($resData['success']) || empty($resData['data'])) {
+            return response()->json(['success' => false, 'message' => 'Unable to generate report data.'], 500);
+        }
+
+        $reportData = $resData['data'];
+        $weekStart = $request->input('week_start') 
+            ? Carbon::parse($request->input('week_start'))->startOfWeek(Carbon::MONDAY)->toDateString()
+            : Carbon::now()->startOfWeek(Carbon::MONDAY)->toDateString();
+        $weekEnd = Carbon::parse($weekStart)->endOfWeek(Carbon::SUNDAY)->toDateString();
+        $periodLabel = Carbon::parse($weekStart)->format('d M Y') . ' – ' . Carbon::parse($weekEnd)->format('d M Y');
+
+        $dept = Department::find($reportData['selected_department_id'] ?? 6);
+        $deptName = $dept?->name ?? 'Production';
+
+        $rep = $reportData['report'] ?? [];
+        $payload = [
+            'deliverables'     => $reportData['deliverables'] ?? [],
+            'tasks'            => $reportData['tasks'] ?? [],
+            'teamWorkload'     => $reportData['team_workload'] ?? [],
+            'staffReflections' => $reportData['staff_reflections'] ?? [],
+            'kpis'             => $reportData['kpis'] ?? [],
+            'reflections'      => [
+                'what_went_well'    => $rep['what_went_well'] ?? '',
+                'what_went_wrong'   => $rep['what_went_wrong'] ?? '',
+                'why_it_went_wrong' => $rep['why_it_went_wrong'] ?? '',
+                'management_action' => $rep['management_action'] ?? '',
+                'next_week_focus'   => $rep['next_week_focus'] ?? '',
+                'risk_level'        => $rep['risk_level'] ?? 'low',
+            ],
+            'periodLabel'      => $periodLabel,
+            'weekStart'        => $weekStart,
+            'weekEnd'          => $weekEnd,
+            'deptName'         => $deptName,
+            'managerName'      => $rep['manager']['name'] ?? $user->name,
+            'reportStatus'     => $rep['status'] ?? 'draft',
+            'riskLevel'        => $rep['risk_level'] ?? 'low',
+        ];
+
+        $tempJson = tempnam(sys_get_temp_dir(), 'team_pptx_json_');
+        $tempPptx = tempnam(sys_get_temp_dir(), 'team_pptx_out_') . '.pptx';
+        file_put_contents($tempJson, json_encode($payload));
+
+        $projectRoot = base_path('..');
+        $scriptPath = $projectRoot . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'export-weekly-team-pptx.js';
+
+        $cmd = "node " . escapeshellarg($scriptPath) . " " . escapeshellarg($tempPptx) . " " . escapeshellarg($tempJson);
+        exec($cmd, $output, $returnCode);
+
+        @unlink($tempJson);
+
+        if ($returnCode !== 0 || !file_exists($tempPptx)) {
+            @unlink($tempPptx);
+            return response()->json(['success' => false, 'message' => 'Unable to generate PowerPoint report.'], 500);
+        }
+
+        $fileName = "Weekly_Team_Report_{$weekStart}_{$weekEnd}.pptx";
+
+        return response()->download($tempPptx, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ])->deleteFileAfterSend(true);
     }
 }

@@ -617,6 +617,14 @@ export default function WeeklyTeamReportPage() {
   const filteredDeliverables = useMemo(() => {
     let list = [...(reportData?.deliverables ?? [])];
 
+    // Authoritative Weekly Team Report Rule:
+    // Deliverables must be included ONLY when: deliverable.dueDate >= weekStart AND deliverable.dueDate <= weekEndDate
+    list = list.filter((d) => {
+      if (!d.due_date) return false;
+      const dDate = d.due_date.slice(0, 10);
+      return dDate >= weekStart && dDate <= weekEndDate;
+    });
+
     if (customer !== "all") {
       list = list.filter((d) => String(d.crm_client_id) === customer || (d.customer_name && d.customer_name.toLowerCase().includes(customer.toLowerCase())));
     }
@@ -650,11 +658,22 @@ export default function WeeklyTeamReportPage() {
     }
 
     return list;
-  }, [reportData?.deliverables, customer, selectedUser, selectedType, status, searchQuery]);
+  }, [reportData?.deliverables, customer, selectedUser, selectedType, status, searchQuery, weekStart, weekEndDate]);
 
   // Filtered Tasks
   const filteredTasks = useMemo(() => {
     let list = [...(reportData?.tasks ?? [])];
+
+    // Deliverable IDs of the week
+    const weeklyDelivIds = new Set((reportData?.deliverables ?? []).map((d: any) => String(d.id)));
+
+    list = list.filter((t) => {
+      const delivId = t.deliverable_id || t.prod_deliverable_id;
+      if (delivId && weeklyDelivIds.has(String(delivId))) return true;
+      if (!t.due_date) return false;
+      const tDate = t.due_date.slice(0, 10);
+      return tDate >= weekStart && tDate <= weekEndDate;
+    });
 
     if (customer !== "all") {
       list = list.filter((t) => t.customer_name && t.customer_name.toLowerCase().includes(customer.toLowerCase()));
@@ -662,6 +681,14 @@ export default function WeeklyTeamReportPage() {
 
     if (selectedUser !== "all") {
       list = list.filter((t) => String(t.assignee_id) === selectedUser || (t.assignee_name && t.assignee_name.toLowerCase().includes(selectedUser.toLowerCase())));
+    }
+
+    if (status !== "all") {
+      list = list.filter((t) => {
+        if (status === "completed") return t.status === "completed" || t.status === "done";
+        if (status === "in_progress") return t.status === "in_progress" || t.status === "review";
+        return t.status === status;
+      });
     }
 
     if (searchQuery.trim()) {
@@ -673,8 +700,16 @@ export default function WeeklyTeamReportPage() {
       );
     }
 
+    // Sort Due Date ASC, then title ASC
+    list.sort((a, b) => {
+      const dueA = (a.due_date || "9999-99-99").slice(0, 10);
+      const dueB = (b.due_date || "9999-99-99").slice(0, 10);
+      if (dueA !== dueB) return dueA.localeCompare(dueB);
+      return (a.title || "").localeCompare(b.title || "");
+    });
+
     return list;
-  }, [reportData?.tasks, customer, selectedUser, searchQuery]);
+  }, [reportData?.tasks, customer, selectedUser, status, searchQuery, weekStart, weekEndDate]);
 
   // Group completed tasks by daily completion date
   const dailyGroupedTasks = useMemo(() => {
@@ -763,22 +798,55 @@ export default function WeeklyTeamReportPage() {
     setExportingPptx(true);
     setPptxNotif(null);
     try {
-      const { exportToPowerPoint } = await import("@/lib/export-pptx");
-      await exportToPowerPoint({
-        deliverables:  filteredDeliverables,
-        tasks:         filteredTasks,
-        teamWorkload:  filteredTeamWorkload,
-        kpis,
-        reflections,
-        periodLabel,
-        weekStart,
-        weekEnd:       weekEndDate,
-        deptName,
-        managerName:   reportData?.report?.manager?.name || "Admin User",
-        reportStatus,
-        riskLevel:     reflections.risk_level || "low",
-        staffReflections,
-      });
+      // 1. Authoritative Backend PPTX generation (as required by Section 20-21)
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") || localStorage.getItem("auth_token") : null;
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+      let downloaded = false;
+
+      try {
+        const query = new URLSearchParams({
+          week_start: weekStart,
+          week_end: weekEndDate,
+          department_id: departmentId || "production",
+        });
+        const res = await fetch(`${backendUrl}/reports/weekly-team/export/pptx?${query.toString()}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Weekly_Team_Report_${weekStart}_${weekEndDate}.pptx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+          downloaded = true;
+        }
+      } catch (beErr) {
+        console.warn("[Backend PPTX export failed, falling back to client-side]", beErr);
+      }
+
+      if (!downloaded) {
+        const { exportToPowerPoint } = await import("@/lib/export-pptx");
+        await exportToPowerPoint({
+          deliverables:  filteredDeliverables,
+          tasks:         filteredTasks,
+          teamWorkload:  filteredTeamWorkload,
+          kpis,
+          reflections,
+          periodLabel,
+          weekStart,
+          weekEnd:       weekEndDate,
+          deptName,
+          managerName:   reportData?.report?.manager?.name || "Admin User",
+          reportStatus,
+          riskLevel:     reflections.risk_level || "low",
+          staffReflections,
+        });
+      }
+
       setPptxNotif({ type: "success", msg: "PowerPoint report exported successfully." });
       setTimeout(() => setPptxNotif(null), 5000);
     } catch (err: any) {
@@ -1273,11 +1341,17 @@ export default function WeeklyTeamReportPage() {
                                       </Badge>
                                     </div>
 
-                                    {/* 2. Tasks Assigned & Completion % */}
+                                    {/* 2. Tasks & Deliverables Assigned & Completion % */}
                                     <div className="flex items-baseline justify-between pt-1">
-                                      <span className="text-xs font-bold text-foreground">
-                                        {member.assigned_tasks} {member.assigned_tasks === 1 ? "Task" : "Tasks"}
-                                      </span>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-bold text-foreground">
+                                          {member.assigned_tasks} {member.assigned_tasks === 1 ? "Task" : "Tasks"}
+                                        </span>
+                                        <span className="text-muted-foreground text-[10px]">·</span>
+                                        <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400" title="Deliverables due this week">
+                                          {member.deliverables_count ?? member.completed_deliverables ?? 0} {((member.deliverables_count ?? member.completed_deliverables ?? 0) === 1) ? "Deliv" : "Delivs"}
+                                        </span>
+                                      </div>
                                       <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${
                                         isFull
                                           ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300"
@@ -1344,6 +1418,9 @@ export default function WeeklyTeamReportPage() {
                         <div className="flex items-center gap-2">
                           <Layers className="w-4 h-4 text-indigo-600" />
                           <span>COMPLETED DELIVERABLES LIST</span>
+                          <Badge variant="secondary" className="ml-1 text-[11px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 font-semibold">
+                            {filteredDeliverables.length} {filteredDeliverables.length === 1 ? "deliverable" : "deliverables"}
+                          </Badge>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 no-print">
                           {/* Search */}
@@ -1572,8 +1649,17 @@ export default function WeeklyTeamReportPage() {
                                           {fmtMins(t.minutes_logged)}
                                         </td>
                                         <td className="py-3 px-4 text-center">
-                                          <Badge variant="default" className="text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white capitalize">
-                                            Completed
+                                          <Badge
+                                            variant={t.status === "completed" || t.status === "done" ? "default" : t.status === "overdue" ? "destructive" : "secondary"}
+                                            className={`text-[10px] capitalize font-bold ${
+                                              t.status === "completed" || t.status === "done"
+                                                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                : t.status === "overdue"
+                                                ? "bg-red-600 hover:bg-red-700 text-white shadow-sm"
+                                                : ""
+                                            }`}
+                                          >
+                                            {(t.status || "in_progress").replace(/_/g, " ")}
                                           </Badge>
                                         </td>
                                       </tr>

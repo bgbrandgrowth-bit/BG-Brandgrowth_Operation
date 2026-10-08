@@ -24,9 +24,12 @@ async function pFetch(endpoint: string, options?: RequestInit) {
       ? window.location.origin + "/api"
       : `${serverBase}/api`
   const res = await fetch(`${base}${endpoint}`, {
+    cache: "no-store",
     ...options,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Pragma": "no-cache",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
@@ -207,7 +210,7 @@ export const portalApi = {
   updateRequest: (id: number, body: Record<string, unknown>) =>
     pFetch(`/client-portal/request/${id}`, { method: "PUT", body: JSON.stringify(body) }),
 
-  myRequests: () => pFetch("/client-portal/my-requests"),
+  myRequests: () => pFetch(`/client-portal/my-requests?_t=${Date.now()}`),
 
   reservedDates: () => pFetch("/client-portal/reserved-dates"),
 

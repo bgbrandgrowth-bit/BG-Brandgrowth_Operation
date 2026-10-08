@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import {
   productionApi,
+  classifyClientRequest,
   type InboxItem, type InboxStatus, type InboxSource,
   type ProductionBundle,
 } from "@/lib/production-api"
@@ -291,6 +292,7 @@ function InboxRequestCard({
 }) {
   const [acting, setActing] = useState(false)
   const SourceIcon = SOURCE_ICONS[item.source] ?? Users
+  const queue = classifyClientRequest(item)
   const isUrgent = item.priority === "urgent" || item.priority === "high"
 
   const act = async (fn: () => Promise<void>) => {
@@ -340,7 +342,7 @@ function InboxRequestCard({
         {/* Action Buttons */}
         <div className="flex-shrink-0 flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
           {acting && <Loader2 className="w-3.5 h-3.5 animate-spin text-gray-400" />}
-          {item.status === "new" && !acting && (
+          {queue === "new" && !acting && (
             <>
               <button
                 className="h-7 px-2 text-xs font-medium text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1"
@@ -359,7 +361,7 @@ function InboxRequestCard({
             </>
           )}
 
-          {item.status === "approved" && !acting && (
+          {queue === "approved" && !acting && (
             <>
               <button
                 className="h-7 px-2 text-xs font-medium text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1"
@@ -378,13 +380,13 @@ function InboxRequestCard({
             </>
           )}
 
-          {item.status === "converted" && (
+          {queue === "converted" && (
             <span className="text-[11px] text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
               <Check className="w-3.5 h-3.5 text-emerald-600" /> #{item.converted_deliverable_id}
             </span>
           )}
 
-          {item.status === "rejected" && (
+          {queue === "rejected" && (
             <span className="text-[11px] text-red-500 font-medium px-2 py-0.5 bg-red-50 rounded-md">
               Rejected
             </span>
@@ -451,6 +453,7 @@ function InboxContent() {
   const [items, setItems] = useState<InboxItem[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Function Menu Sidebar States (Defaults to "new" incoming requests)
   const [activeQueue, setActiveQueue] = useState(() => searchParams.get("queue") || "new")
@@ -474,6 +477,7 @@ function InboxContent() {
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true); else setRefreshing(true)
+    setError(null)
     try {
       const [itemsRes, bundlesRes] = await Promise.all([
         productionApi.getInbox({
@@ -489,15 +493,36 @@ function InboxContent() {
       setSelectedItem(prev => prev ? (itemList.find((x: any) => x.id === prev.id) ?? prev) : null)
       const existing = getPageCache<any>(PAGE_KEYS.WORK_CONTRACTS) || {}
       setPageCache(PAGE_KEYS.WORK_CONTRACTS, { ...existing, bundles: bundleList })
-    } catch { /* silent */ }
-    finally { setLoading(false); setRefreshing(false) }
+    } catch (err: any) {
+      setError(err?.message || "Unable to load incoming requests.")
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
   }, [fContract, activeSource])
 
   useEffect(() => { load() }, [load])
 
+  useEffect(() => {
+    const onContractsRefresh = () => { load(true) }
+    window.addEventListener("work:contracts-refresh", onContractsRefresh)
+    window.addEventListener("app:refresh", onContractsRefresh)
+    return () => {
+      window.removeEventListener("work:contracts-refresh", onContractsRefresh)
+      window.removeEventListener("app:refresh", onContractsRefresh)
+    }
+  }, [load])
+
+  const notifyChange = () => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("work:contracts-refresh"))
+    }
+  }
+
   const handleApprove = async (id: number) => {
     try {
       await productionApi.approveInbox(id)
+      notifyChange()
       await load(true)
     } catch (e: any) { alert(e?.message ?? "Failed to approve.") }
   }
@@ -505,6 +530,7 @@ function InboxContent() {
   const handleReject = async (id: number) => {
     try {
       await productionApi.rejectInbox(id)
+      notifyChange()
       await load(true)
     } catch (e: any) { alert(e?.message ?? "Failed to reject.") }
   }
@@ -514,18 +540,19 @@ function InboxContent() {
     try {
       await productionApi.deleteInbox(id)
       if (selectedItem?.id === id) setSelectedItem(null)
+      notifyChange()
       await load(true)
     } catch (e: any) { alert(e?.message ?? "Failed to delete.") }
   }
 
-  // Calculate sidebar stats
+  // Calculate sidebar stats using centralized canonical classification
   const sidebarStats = useMemo<InboxSidebarStats>(() => {
     const total = items.length
-    const newCount = items.filter(i => i.status === "new" && i.type !== "notification").length
-    const approvedCount = items.filter(i => i.status === "approved" && i.type !== "notification").length
-    const convertedCount = items.filter(i => i.status === "converted").length
-    const rejectedCount = items.filter(i => i.status === "rejected").length
-    const notifCount = items.filter(i => i.type === "notification").length
+    const newCount = items.filter(i => classifyClientRequest(i) === "new").length
+    const approvedCount = items.filter(i => classifyClientRequest(i) === "approved").length
+    const convertedCount = items.filter(i => classifyClientRequest(i) === "converted").length
+    const rejectedCount = items.filter(i => classifyClientRequest(i) === "rejected").length
+    const notifCount = items.filter(i => classifyClientRequest(i) === "notification").length
 
     const clientMap: Record<string, number> = {}
     for (const i of items) {
@@ -561,20 +588,12 @@ function InboxContent() {
     }
   }, [items])
 
-  // Filtered items
+  // Filtered items using the exact same centralized classification
   const visibleItems = useMemo(() => {
     return items.filter(i => {
-      // Queue filter
-      if (activeQueue === "new") {
-        if (i.status !== "new" || i.type === "notification") return false
-      } else if (activeQueue === "approved") {
-        if (i.status !== "approved" || i.type === "notification") return false
-      } else if (activeQueue === "converted") {
-        if (i.status !== "converted") return false
-      } else if (activeQueue === "rejected") {
-        if (i.status !== "rejected") return false
-      } else if (activeQueue === "notification") {
-        if (i.type !== "notification") return false
+      // Single source of truth queue filter
+      if (activeQueue !== "all") {
+        if (classifyClientRequest(i) !== activeQueue) return false
       }
 
       // Client filter
@@ -619,7 +638,7 @@ function InboxContent() {
     })
   }, [items, activeQueue, activeClient, activeSource, activeCategory, fPriority, fContract, search])
 
-  const hasFilters = !!(activeClient || activeSource || activeCategory || fPriority || fContract || search || activeQueue !== "new")
+  const hasFilters = !!(activeClient || activeSource || activeCategory || fPriority || fContract || search || (activeQueue !== "new" && activeQueue !== "all"))
 
   return (
     <div className="flex-1 flex h-[calc(100vh-85px)] overflow-hidden bg-[#F8FAFC]">
@@ -847,8 +866,20 @@ function InboxContent() {
         <div className="flex-1 flex overflow-hidden min-h-0">
           <div className="flex-1 overflow-y-auto px-5 py-4 min-w-0">
             {loading ? (
-              <div className="flex items-center justify-center h-48">
-                <Loader2 className="w-7 h-7 animate-spin text-gray-300" />
+              <div className="flex flex-col items-center justify-center h-48 text-gray-400 gap-2">
+                <Loader2 className="w-7 h-7 animate-spin text-blue-500" />
+                <p className="text-xs font-medium text-slate-500">Loading incoming requests…</p>
+              </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                <AlertCircle className="w-10 h-10 text-red-400 opacity-80" />
+                <div>
+                  <p className="text-sm font-semibold text-slate-700">Unable to load incoming requests</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{error}</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => load()} className="gap-1.5 text-xs">
+                  <RefreshCw className="w-3.5 h-3.5" /> Retry
+                </Button>
               </div>
             ) : visibleItems.length === 0 ? (
               <div className="text-center py-20 text-gray-400">
@@ -903,7 +934,10 @@ function InboxContent() {
         open={showNew}
         bundles={bundles}
         onClose={() => setShowNew(false)}
-        onCreated={() => load(true)}
+        onCreated={() => {
+          notifyChange()
+          load(true)
+        }}
       />
 
       {/* ── Convert Deliverable Dialog ── */}
@@ -915,6 +949,7 @@ function InboxContent() {
           inboxItem={convertItem}
           onClose={() => setConvertItem(null)}
           onCreated={() => {
+            notifyChange()
             load(true)
             setConvertItem(null)
           }}

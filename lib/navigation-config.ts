@@ -87,7 +87,7 @@ export const navigation: NavItem[] = [
     title: "Training",
     href: "/training",
     icon: GraduationCap,
-    permissions: ["training.view", "training.manage", "training.consulting.view", "training.knowledge.share"],
+    permissions: [],
   },
   // ── MANAGEMENT ────────────────────────────────────────────────────────
   {

@@ -1,3 +1,24 @@
+# RELEASE V1.7.0 - WEEKLY REPORTS WORKLOAD SYNC, CONTRACT DELIVERABLE GROUPING & PPTX EXPORT SUITE
+
+**Implementation Date:** October 08, 2026  
+**Status:** ✅ Complete, Verified & Tested in Production  
+**Documentation:** [`Md Document/RELEASE-V1.7.0-WEEKLY-REPORTS-WORKLOAD-SYNC-CONTRACT-DELIVERABLE-GROUPING.md`](./Md%20Document/RELEASE-V1.7.0-WEEKLY-REPORTS-WORKLOAD-SYNC-CONTRACT-DELIVERABLE-GROUPING.md)  
+**Scope:** Weekly Reports, Contracts & Deliverables Grouping, Automated PPTX Exporting, Service Management
+
+### Key Highlights:
+1. **Weekly Team & Staff Reports Workload Synchronization**:
+   - Deliverable-scoped task counts: strictly counts tasks belonging to the 16 deliverables due in the selected week (88 tasks total).
+   - Eliminated cross-week subtask leaking and removed pivot assignee duplicate counting.
+2. **Automated PowerPoint (PPTX) Generation Suite**:
+   - Added automated PPTX CLI runners (`bin/export-weekly-report-pptx.js`, `bin/export-weekly-team-pptx.js`) and presentation builder (`lib/weekly-report-pptx.ts`).
+3. **Contract Deliverables & Inbox Workflow Refactoring**:
+   - Refactored deliverable bundles, formatting, and request inbox normalization in `ProductionController.php` and `WorkStatus.php`.
+   - Enhanced contract side panels and milestone trackers.
+4. **Operations & Windows Service Automation**:
+   - Added `Restart Frontend Service.cmd` for instant Windows service cycling.
+
+---
+
 # RELEASE V1.5.1 - MAIN NAVIGATION RESTRUCTURING: MY WORK ELEVATION
 
 **Implementation Date:** October 02, 2026  

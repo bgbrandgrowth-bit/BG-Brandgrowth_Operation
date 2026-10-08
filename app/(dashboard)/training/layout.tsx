@@ -14,25 +14,22 @@ const TRAINING_AREA_PERMISSIONS = [
 ]
 
 export default function TrainingLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, hasAnyPermission, hasAnyRole } = useAuth()
+  const { user, loading } = useAuth()
   const router = useRouter()
 
-  const isSuperAdmin = hasAnyRole(["admin", "super_admin"])
-  const canAccess = isSuperAdmin || hasAnyPermission(TRAINING_AREA_PERMISSIONS)
-
   useEffect(() => {
-    if (!loading && user && !canAccess) {
-      router.replace("/")
+    if (!loading && !user) {
+      router.replace("/login")
     }
-  }, [user, loading, canAccess, router])
+  }, [user, loading, router])
 
   if (loading) return null
 
-  if (user && !canAccess) {
+  if (!user) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <h2 className="text-xl font-semibold">Access Denied</h2>
-        <p className="text-muted-foreground">You don&apos;t have permission to access training programs.</p>
+        <p className="text-muted-foreground">Please log in to access training programs.</p>
       </div>
     )
   }

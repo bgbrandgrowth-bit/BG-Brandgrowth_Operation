@@ -99,6 +99,9 @@ const STAFF_ROLES = new Set([
   'super_admin',
   'super-admin',
   'employee',
+  'member',
+  'user',
+  'intern',
   'manager',
   'hr',
   'finance',
@@ -220,7 +223,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const isStaff = userRoles.length > 0 && userRoles.some(r => STAFF_ROLES.has(normalizeRole(r)))
         const onAuthPage = currentPath?.startsWith('/login') || currentPath?.startsWith('/signup') || currentPath?.startsWith('/forgot-password')
         const onClientPortal = currentPath?.startsWith('/client-portal')
-        const onDashboard = !onAuthPage && !onClientPortal
+        const onTrainingPage = currentPath?.startsWith('/training') || currentPath?.startsWith('/programs')
+        const onDashboard = !onAuthPage && !onClientPortal && !onTrainingPage
 
         if (!isStaff && onDashboard) {
           router.push('/client-portal')

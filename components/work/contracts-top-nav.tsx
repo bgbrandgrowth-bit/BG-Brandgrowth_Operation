@@ -8,7 +8,7 @@ import {
   Briefcase, Layers, KanbanSquare, Inbox, Clock,
   BarChart2, AlertTriangle, CheckCircle2,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { productionApi, type ProductionStats } from "@/lib/production-api"
 import { getPageCache, setPageCache, PAGE_KEYS } from "@/lib/page-cache"
 
@@ -30,11 +30,9 @@ export function ContractsTopNav() {
     return cached?.stats ?? null
   })
 
-  useEffect(() => {
-    let mounted = true
+  const fetchStats = useCallback(() => {
     productionApi.getStats()
       .then(res => {
-        if (!mounted) return
         const s = (res as any)?.data ?? res
         if (s) {
           setStats(s)
@@ -43,8 +41,17 @@ export function ContractsTopNav() {
         }
       })
       .catch(() => {})
-    return () => { mounted = false }
   }, [])
+
+  useEffect(() => {
+    fetchStats()
+    window.addEventListener("work:contracts-refresh", fetchStats)
+    window.addEventListener("app:refresh", fetchStats)
+    return () => {
+      window.removeEventListener("work:contracts-refresh", fetchStats)
+      window.removeEventListener("app:refresh", fetchStats)
+    }
+  }, [fetchStats])
 
   const tabs: NavTab[] = [
     {

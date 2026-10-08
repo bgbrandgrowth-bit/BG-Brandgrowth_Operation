@@ -152,7 +152,7 @@ export function saveDeliverablesCache(list: MyDeliverable[]) {
   if (cacheTimer) clearTimeout(cacheTimer)
   cacheTimer = setTimeout(() => {
     try {
-      sessionStorage.setItem("cache_my_work_deliverables", JSON.stringify(list))
+      sessionStorage.setItem("cache_my_work_deliverables_v2", JSON.stringify(list))
     } catch { }
   }, 1000)
 }

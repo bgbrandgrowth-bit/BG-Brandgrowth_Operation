@@ -211,7 +211,9 @@ class ProductionController extends Controller
         bool $withDeliverables = false,
         ?object $preloadedStats = null,
         ?array $preloadedQuota = null,
-        ?int $preloadedNewRequests = null
+        ?int $preloadedNewRequests = null,
+        ?string $targetMonth = null,
+        ?array $deliverableMonths = null
     ): array {
         $package     = $c->package;
         $quotaConfig = $package && $package->quota_config ? (array) $package->quota_config : null;
@@ -225,6 +227,25 @@ class ProductionController extends Controller
             $weekTasks     = (int) ($preloadedStats->week_tasks ?? 0);
             $totalDelivs   = (int) ($preloadedStats->total_deliverables ?? 0);
             $doneDelivs    = (int) ($preloadedStats->done_deliverables ?? 0);
+        } elseif ($targetMonth && $targetMonth !== 'all') {
+            $delivScope = ProdDeliverable::where('crm_contract_id', $c->id)->whereNull('deleted_at');
+            if ($targetMonth === 'unscheduled') {
+                $delivScope->whereNull('due_date');
+            } else {
+                $delivScope->whereRaw("DATE_FORMAT(due_date, '%Y-%m') = ?", [$targetMonth]);
+            }
+            $scopedDelivIds = $delivScope->pluck('id')->all();
+
+            $totalDelivs = count($scopedDelivIds);
+            $doneDelivs  = empty($scopedDelivIds) ? 0 : ProdDeliverable::whereIn('id', $scopedDelivIds)->whereIn('status', ['completed', 'done'])->count();
+
+            $taskScope   = empty($scopedDelivIds) ? null : ProdTask::whereIn('prod_deliverable_id', $scopedDelivIds)->whereNull('deleted_at');
+            $totalTasks  = $taskScope ? (clone $taskScope)->count() : 0;
+            $doneTasks   = $taskScope ? (clone $taskScope)->whereIn('status', ['done', 'completed'])->count() : 0;
+            $overdueTasks= $taskScope ? (clone $taskScope)->whereNotIn('status', ['done', 'completed', 'cancelled'])->whereNotNull('due_date')->where('due_date', '<', now()->toDateString())->count() : 0;
+            $inReviewTasks = $taskScope ? (clone $taskScope)->where('status', 'review')->count() : 0;
+            $todayTasks  = $taskScope ? (clone $taskScope)->whereNotIn('status', ['done', 'completed', 'cancelled'])->whereNotNull('due_date')->whereDate('due_date', now()->toDateString())->count() : 0;
+            $weekTasks   = $taskScope ? (clone $taskScope)->whereNotIn('status', ['done', 'completed', 'cancelled'])->whereNotNull('due_date')->whereBetween('due_date', [now()->addDay()->toDateString(), now()->addDays(7)->toDateString()])->count() : 0;
         } else {
             $totalTasks    = ProdTask::where('crm_contract_id', $c->id)->whereNull('deleted_at')->count();
             $doneTasks     = ProdTask::where('crm_contract_id', $c->id)->whereIn('status', ['done', 'completed'])->whereNull('deleted_at')->count();
@@ -255,28 +276,33 @@ class ProductionController extends Controller
         }
 
         $newRequests = $preloadedNewRequests ?? ProdRequestInbox::where('crm_contract_id', $c->id)
-            ->where('status', 'new')
+            ->whereIn('status', ['new', 'submitted', 'Submitted'])
             ->whereNull('deleted_at')
             ->count();
 
         $base = [
-            'id'              => $c->id,
-            'title'           => $c->title,
-            'client_name'     => $c->client_name,
-            'crm_client_id'   => $c->crm_client_id,
-            'service'         => $c->service,
-            'contract_type'   => $c->contract_type,
-            'status'          => $c->status,
-            'start_date'      => $c->start_date?->toDateString(),
-            'end_date'        => $c->end_date?->toDateString(),
-            'progress'        => $c->progress,
-            'value'           => (float) $c->value,
-            'currency'        => $c->currency,
-            'package_id'      => $c->package_id,
-            'package_name'    => $package?->name,
-            'quota_config'    => $quotaConfig,
-            'quota_usage'     => $this->buildQuotaUsage($c->id, $quotaConfig, $preloadedQuota),
-            'stats'           => [
+            'id'                   => $c->id,
+            'title'                => $c->title,
+            'client_name'          => $c->client_name,
+            'crm_client_id'        => $c->crm_client_id,
+            'service'              => $c->service,
+            'contract_type'        => $c->contract_type,
+            'status'               => $c->status,
+            'start_date'           => $c->start_date?->toDateString(),
+            'end_date'             => $c->end_date?->toDateString(),
+            'progress'             => $c->progress,
+            'value'                => (float) $c->value,
+            'currency'             => $c->currency,
+            'package_id'           => $c->package_id,
+            'package_name'         => $package?->name,
+            'quota_config'         => $quotaConfig,
+            'quota_usage'          => $this->buildQuotaUsage($c->id, $quotaConfig, $preloadedQuota),
+            'viewing_month'        => $targetMonth,
+            'viewing_month_label'  => ($targetMonth && $targetMonth !== 'all')
+                ? ($targetMonth === 'unscheduled' ? 'Unscheduled' : \Carbon\Carbon::createFromFormat('Y-m', $targetMonth)->format('F Y'))
+                : null,
+            'deliverable_months'   => $deliverableMonths ?? $this->getContractDeliverableMonths($c->id),
+            'stats'                => [
                 'total_tasks'        => $totalTasks,
                 'done_tasks'         => $doneTasks,
                 'overdue_tasks'      => $overdueTasks,
@@ -290,7 +316,7 @@ class ProductionController extends Controller
         ];
 
         if ($withDeliverables) {
-            $deliverables = ProdDeliverable::with([
+            $delivQuery = ProdDeliverable::with([
                     'tasks.assignee:id,name,email',
                     'tasks.assignees',
                     'tasks.subtasks',
@@ -306,8 +332,17 @@ class ProductionController extends Controller
                 ->where('crm_contract_id', $c->id)
                 ->whereNull('deleted_at')
                 ->orderBy('sort_order')
-                ->orderBy('created_at')
-                ->get();
+                ->orderBy('created_at');
+
+            if ($targetMonth && $targetMonth !== 'all') {
+                if ($targetMonth === 'unscheduled') {
+                    $delivQuery->whereNull('due_date');
+                } else {
+                    $delivQuery->whereRaw("DATE_FORMAT(due_date, '%Y-%m') = ?", [$targetMonth]);
+                }
+            }
+
+            $deliverables = $delivQuery->get();
 
             $base['deliverables'] = $deliverables->map(fn ($d) => $this->formatDeliverable($d, true))->values();
         }
@@ -420,7 +455,16 @@ class ProductionController extends Controller
             // Timestamps
             'completed_at'            => $d->completed_at?->toISOString(),
             'completed_by'            => $d->completed_by,
-            'completed_by_name'       => $d->relationLoaded('completedBy') ? $d->completedBy?->name : null,
+            'completed_by_name'       => $d->relationLoaded('completedBy') ? $d->completedBy?->name : ($d->completed_by ? User::where('id', $d->completed_by)->value('name') : null),
+            'completedBy'             => ($d->relationLoaded('completedBy') && $d->completedBy) ? [
+                'id'          => $d->completedBy->id,
+                'name'        => $d->completedBy->name,
+                'displayName' => $d->completedBy->name,
+            ] : ($d->completed_by ? [
+                'id'          => $d->completed_by,
+                'name'        => User::where('id', $d->completed_by)->value('name'),
+                'displayName' => User::where('id', $d->completed_by)->value('name'),
+            ] : null),
             'updated_at'              => $d->updated_at?->toISOString(),
             'created_at'              => $d->created_at?->toISOString(),
         ];
@@ -596,7 +640,12 @@ class ProductionController extends Controller
                 ->whereNull('deleted_at')
                 ->count();
 
-            $newRequests = ProdRequestInbox::where('status', 'new')->whereNull('deleted_at')->count();
+            $newRequests = ProdRequestInbox::whereIn('status', ['new', 'submitted', 'Submitted', 'pending'])
+                ->where(function ($q) {
+                    $q->where('type', '!=', 'notification')->orWhereNull('type');
+                })
+                ->whereNull('deleted_at')
+                ->count();
 
             // Single-pass conditional aggregation for deliverable deadlines
             $delivDateAgg = ProdDeliverable::whereNotIn('status', ['done', 'completed', 'cancelled'])
@@ -657,10 +706,11 @@ class ProductionController extends Controller
     {
         $search = $request->query('search');
         $status = $request->query('status', 'active');
+        $targetMonth = $this->resolveTargetMonth($request);
 
-        $cacheKey = 'work_prod_bundles_' . md5(($status ?? 'all') . '_' . ($search ?? ''));
+        $cacheKey = 'work_prod_bundles_' . md5(($status ?? 'all') . '_' . ($search ?? '') . '_' . ($targetMonth ?? 'all'));
 
-        $data = Cache::remember($cacheKey, 20, function () use ($search, $status) {
+        $data = Cache::remember($cacheKey, 20, function () use ($search, $status, $targetMonth) {
             $contracts = CrmContract::with('package:id,name,quota_config')
                 ->when($status && $status !== 'all', fn ($q) => $q->whereIn('status', explode(',', $status)))
                 ->when($search, fn ($q) => $q
@@ -675,6 +725,119 @@ class ProductionController extends Controller
 
             $todayStr = now()->toDateString();
             $nextWeekStr = now()->addDays(7)->toDateString();
+
+            // Bulk precompute deliverable months for each contract
+            $delivMonthRows = ProdDeliverable::whereIn('crm_contract_id', $contractIds)
+                ->whereNull('deleted_at')
+                ->selectRaw("crm_contract_id,
+                    CASE WHEN due_date IS NULL THEN 'unscheduled' ELSE DATE_FORMAT(due_date, '%Y-%m') END as month_key,
+                    count(*) as total_deliverables,
+                    sum(case when status in ('completed', 'done') then 1 else 0 end) as done_deliverables
+                ")
+                ->groupBy('crm_contract_id', 'month_key')
+                ->get();
+
+            $taskMonthRows = ProdTask::whereIn('prod_tasks.crm_contract_id', $contractIds)
+                ->whereNull('prod_tasks.deleted_at')
+                ->join('prod_deliverables', 'prod_tasks.prod_deliverable_id', '=', 'prod_deliverables.id')
+                ->selectRaw("prod_tasks.crm_contract_id,
+                    CASE WHEN prod_deliverables.due_date IS NULL THEN 'unscheduled' ELSE DATE_FORMAT(prod_deliverables.due_date, '%Y-%m') END as month_key,
+                    count(prod_tasks.id) as total_tasks,
+                    sum(case when prod_tasks.status in ('done', 'completed') then 1 else 0 end) as done_tasks,
+                    sum(case when prod_tasks.status not in ('done', 'completed', 'cancelled') and prod_tasks.due_date is not null and prod_tasks.due_date < ? then 1 else 0 end) as overdue_tasks,
+                    sum(case when prod_tasks.status = 'review' then 1 else 0 end) as in_review,
+                    sum(case when prod_tasks.status not in ('done', 'completed', 'cancelled') and prod_tasks.due_date is not null and date(prod_tasks.due_date) = ? then 1 else 0 end) as today_tasks,
+                    sum(case when prod_tasks.status not in ('done', 'completed', 'cancelled') and prod_tasks.due_date is not null and date(prod_tasks.due_date) > ? and date(prod_tasks.due_date) <= ? then 1 else 0 end) as week_tasks
+                ", [$todayStr, $todayStr, $todayStr, $nextWeekStr])
+                ->groupBy('prod_tasks.crm_contract_id', 'month_key')
+                ->get();
+
+            $delivMonthsByContract = [];
+            foreach ($delivMonthRows as $dm) {
+                $cId = $dm->crm_contract_id;
+                $mKey = $dm->month_key;
+                if ($mKey === 'unscheduled') {
+                    $label = 'Unscheduled';
+                    $shortLabel = 'Unscheduled';
+                    $y = 9999;
+                    $m = 99;
+                } else {
+                    [$yStr, $mStr] = explode('-', $mKey);
+                    $y = (int) $yStr;
+                    $m = (int) $mStr;
+                    $dateObj = \Carbon\Carbon::createFromDate($y, $m, 1);
+                    $label = $dateObj->format('F Y');
+                    $shortLabel = $dateObj->format("M 'y");
+                }
+                $delivMonthsByContract[$cId][$mKey] = [
+                    'month_key'          => $mKey,
+                    'year'               => $y,
+                    'month'              => $m,
+                    'label'              => $label,
+                    'short_label'        => $shortLabel,
+                    'total_deliverables' => (int) $dm->total_deliverables,
+                    'done_deliverables'  => (int) $dm->done_deliverables,
+                    'total_tasks'        => 0,
+                    'done_tasks'         => 0,
+                    'overdue_tasks'      => 0,
+                    'in_review'          => 0,
+                    'today_tasks'        => 0,
+                    'week_tasks'         => 0,
+                ];
+            }
+
+            foreach ($taskMonthRows as $tm) {
+                $cId = $tm->crm_contract_id;
+                $mKey = $tm->month_key;
+                if (!isset($delivMonthsByContract[$cId][$mKey])) {
+                    if ($mKey === 'unscheduled') {
+                        $label = 'Unscheduled';
+                        $shortLabel = 'Unscheduled';
+                        $y = 9999;
+                        $m = 99;
+                    } else {
+                        [$yStr, $mStr] = explode('-', $mKey);
+                        $y = (int) $yStr;
+                        $m = (int) $mStr;
+                        $dateObj = \Carbon\Carbon::createFromDate($y, $m, 1);
+                        $label = $dateObj->format('F Y');
+                        $shortLabel = $dateObj->format("M 'y");
+                    }
+                    $delivMonthsByContract[$cId][$mKey] = [
+                        'month_key'          => $mKey,
+                        'year'               => $y,
+                        'month'              => $m,
+                        'label'              => $label,
+                        'short_label'        => $shortLabel,
+                        'total_deliverables' => 0,
+                        'done_deliverables'  => 0,
+                        'total_tasks'        => 0,
+                        'done_tasks'         => 0,
+                        'overdue_tasks'      => 0,
+                        'in_review'          => 0,
+                        'today_tasks'        => 0,
+                        'week_tasks'         => 0,
+                    ];
+                }
+                $delivMonthsByContract[$cId][$mKey]['total_tasks']   = (int) $tm->total_tasks;
+                $delivMonthsByContract[$cId][$mKey]['done_tasks']    = (int) $tm->done_tasks;
+                $delivMonthsByContract[$cId][$mKey]['overdue_tasks'] = (int) $tm->overdue_tasks;
+                $delivMonthsByContract[$cId][$mKey]['in_review']     = (int) $tm->in_review;
+                $delivMonthsByContract[$cId][$mKey]['today_tasks']   = (int) $tm->today_tasks;
+                $delivMonthsByContract[$cId][$mKey]['week_tasks']    = (int) $tm->week_tasks;
+            }
+
+            // If targetMonth is requested, filter contracts to only those having deliverables in targetMonth
+            if ($targetMonth) {
+                $matchingIds = [];
+                foreach ($delivMonthsByContract as $cId => $months) {
+                    if (isset($months[$targetMonth])) {
+                        $matchingIds[] = $cId;
+                    }
+                }
+                $contracts = $contracts->whereIn('id', $matchingIds)->values();
+                $contractIds = $contracts->pluck('id')->all();
+            }
 
             $taskStats = ProdTask::whereIn('crm_contract_id', $contractIds)
                 ->whereNull('deleted_at')
@@ -691,7 +854,7 @@ class ProductionController extends Controller
                 ->keyBy('crm_contract_id');
 
             $newRequestsStats = ProdRequestInbox::whereIn('crm_contract_id', $contractIds)
-                ->where('status', 'new')
+                ->whereIn('status', ['new', 'submitted', 'Submitted'])
                 ->whereNull('deleted_at')
                 ->selectRaw('crm_contract_id, count(*) as new_requests')
                 ->groupBy('crm_contract_id')
@@ -730,18 +893,41 @@ class ProductionController extends Controller
                 'done_deliverables'  => 0,
             ];
 
-            return $contracts->map(function ($c) use ($taskStats, $delivStats, $newRequestsStats, $quotaStats, $emptyStat) {
-                $tStat = $taskStats->get($c->id) ?? clone $emptyStat;
-                $dStat = $delivStats->get($c->id);
-                $tStat->total_deliverables = (int) ($dStat->total_deliverables ?? 0);
-                $tStat->done_deliverables  = (int) ($dStat->done_deliverables ?? 0);
+            return $contracts->map(function ($c) use ($taskStats, $delivStats, $newRequestsStats, $quotaStats, $emptyStat, $targetMonth, $delivMonthsByContract) {
+                $cMonths = array_values($delivMonthsByContract[$c->id] ?? []);
+                usort($cMonths, function ($a, $b) {
+                    if ($a['month_key'] === 'unscheduled') return 1;
+                    if ($b['month_key'] === 'unscheduled') return -1;
+                    return strcmp($b['month_key'], $a['month_key']);
+                });
+
+                if ($targetMonth && isset($delivMonthsByContract[$c->id][$targetMonth])) {
+                    $mStats = $delivMonthsByContract[$c->id][$targetMonth];
+                    $tStat = (object) [
+                        'total_tasks'        => $mStats['total_tasks'],
+                        'done_tasks'         => $mStats['done_tasks'],
+                        'overdue_tasks'      => $mStats['overdue_tasks'],
+                        'in_review'          => $mStats['in_review'],
+                        'today_tasks'        => $mStats['today_tasks'],
+                        'week_tasks'         => $mStats['week_tasks'],
+                        'total_deliverables' => $mStats['total_deliverables'],
+                        'done_deliverables'  => $mStats['done_deliverables'],
+                    ];
+                } else {
+                    $tStat = $taskStats->get($c->id) ?? clone $emptyStat;
+                    $dStat = $delivStats->get($c->id);
+                    $tStat->total_deliverables = (int) ($dStat->total_deliverables ?? 0);
+                    $tStat->done_deliverables  = (int) ($dStat->done_deliverables ?? 0);
+                }
 
                 return $this->formatContract(
                     $c,
                     false,
                     $tStat,
                     $quotaStats[$c->id] ?? [],
-                    (int) ($newRequestsStats[$c->id] ?? 0)
+                    (int) ($newRequestsStats[$c->id] ?? 0),
+                    $targetMonth,
+                    $cMonths
                 );
             })->values()->all();
         });
@@ -890,14 +1076,97 @@ class ProductionController extends Controller
     }
 
     // ─── GET /work/production/bundles/{id} ────────────────────────────
-    public function bundleShow(int $id)
+    public function bundleShow(Request $request, int $id)
     {
+        $targetMonth = $this->resolveTargetMonth($request);
+
         $contract = CrmContract::with('package:id,name,quota_config')
             ->findOrFail($id);
 
         return response()->json([
-            'data' => $this->formatContract($contract, true),
+            'data' => $this->formatContract($contract, true, null, null, null, $targetMonth),
         ]);
+    }
+
+    private function resolveTargetMonth(Request $request): ?string
+    {
+        if ($request->filled('month') && $request->query('month') !== 'all') {
+            $m = $request->query('month');
+            if ($m === 'unscheduled' || preg_match('/^\d{4}-\d{2}$/', $m)) {
+                return $m;
+            } elseif ($request->filled('year')) {
+                return sprintf('%04d-%02d', (int) $request->query('year'), (int) $m);
+            }
+        } elseif ($request->filled('year') && $request->filled('month_num')) {
+            return sprintf('%04d-%02d', (int) $request->query('year'), (int) $request->query('month_num'));
+        }
+        return null;
+    }
+
+    private function getContractDeliverableMonths(int $contractId): array
+    {
+        $todayStr = now()->toDateString();
+        $delivMonthRows = ProdDeliverable::where('crm_contract_id', $contractId)
+            ->whereNull('deleted_at')
+            ->selectRaw("
+                CASE WHEN due_date IS NULL THEN 'unscheduled' ELSE DATE_FORMAT(due_date, '%Y-%m') END as month_key,
+                count(*) as total_deliverables,
+                sum(case when status in ('completed', 'done') then 1 else 0 end) as done_deliverables
+            ")
+            ->groupBy('month_key')
+            ->get();
+
+        $taskMonthRows = ProdTask::where('prod_tasks.crm_contract_id', $contractId)
+            ->whereNull('prod_tasks.deleted_at')
+            ->join('prod_deliverables', 'prod_tasks.prod_deliverable_id', '=', 'prod_deliverables.id')
+            ->selectRaw("
+                CASE WHEN prod_deliverables.due_date IS NULL THEN 'unscheduled' ELSE DATE_FORMAT(prod_deliverables.due_date, '%Y-%m') END as month_key,
+                count(prod_tasks.id) as total_tasks,
+                sum(case when prod_tasks.status in ('done', 'completed') then 1 else 0 end) as done_tasks,
+                sum(case when prod_tasks.status not in ('done', 'completed', 'cancelled') and prod_tasks.due_date is not null and prod_tasks.due_date < ? then 1 else 0 end) as overdue_tasks
+            ", [$todayStr])
+            ->groupBy('month_key')
+            ->get()
+            ->keyBy('month_key');
+
+        $result = [];
+        foreach ($delivMonthRows as $dm) {
+            $mKey = $dm->month_key;
+            if ($mKey === 'unscheduled') {
+                $label = 'Unscheduled';
+                $shortLabel = 'Unscheduled';
+                $y = 9999;
+                $m = 99;
+            } else {
+                [$yStr, $mStr] = explode('-', $mKey);
+                $y = (int) $yStr;
+                $m = (int) $mStr;
+                $dateObj = \Carbon\Carbon::createFromDate($y, $m, 1);
+                $label = $dateObj->format('F Y');
+                $shortLabel = $dateObj->format("M 'y");
+            }
+            $tStat = $taskMonthRows->get($mKey);
+            $result[] = [
+                'month_key'          => $mKey,
+                'year'               => $y,
+                'month'              => $m,
+                'label'              => $label,
+                'short_label'        => $shortLabel,
+                'total_deliverables' => (int) $dm->total_deliverables,
+                'done_deliverables'  => (int) $dm->done_deliverables,
+                'total_tasks'        => (int) ($tStat->total_tasks ?? 0),
+                'done_tasks'         => (int) ($tStat->done_tasks ?? 0),
+                'overdue_tasks'      => (int) ($tStat->overdue_tasks ?? 0),
+            ];
+        }
+
+        usort($result, function ($a, $b) {
+            if ($a['month_key'] === 'unscheduled') return 1;
+            if ($b['month_key'] === 'unscheduled') return -1;
+            return strcmp($b['month_key'], $a['month_key']);
+        });
+
+        return $result;
     }
 
     // ─── GET /work/production/users ───────────────────────────────────
@@ -1216,12 +1485,19 @@ class ProductionController extends Controller
         if ($request->has('status')) {
             $newStatusReq = strtolower(str_replace('-', '_', (string) $request->input('status')));
             if (in_array($newStatusReq, ['done', 'completed'], true)) {
-                $actorId = Auth::id();
-                $isMyDeliverable = (int) $d->assigned_to === (int) $actorId
+                $actor = Auth::user();
+                $actorId = $actor?->id;
+                $isPrivileged = $this->isPrivilegedProductionActor($actor);
+                $isDeliverableOwnerOrCreator = (int) $d->assigned_to === (int) $actorId
                     || (int) $d->requested_by_user_id === (int) $actorId
                     || (int) $d->assigned_by === (int) $actorId;
-                if (!$isMyDeliverable) {
-                    return response()->json(['error' => 'You can only complete your own deliverables.'], 403);
+                $hasAssignedTask = $d->tasks()->where(function ($tq) use ($actorId) {
+                    $tq->where('assignee_id', $actorId)
+                       ->orWhereHas('assignees', fn ($uq) => $uq->where('users.id', $actorId));
+                })->exists();
+
+                if (!$isDeliverableOwnerOrCreator && !$isPrivileged && !$hasAssignedTask) {
+                    return response()->json(['error' => 'You are not authorized to complete this deliverable.'], 403);
                 }
             }
         }
@@ -1284,24 +1560,27 @@ class ProductionController extends Controller
             $this->applyDeliverableTemplate($d, $newTemplateId);
         }
 
-        // Stamp completed_at when status transitions to done/completed
+        // Stamp completed_at and completed_by when status transitions to done/completed
         $freshStatus    = strtolower(str_replace('-', '_', (string) ($d->fresh()->status ?? '')));
         $prevStatusNorm = strtolower(str_replace('-', '_', (string) ($prevStatus ?? '')));
         $isNowDone      = in_array($freshStatus, ['done', 'completed'], true);
         $wasDone        = in_array($prevStatusNorm, ['done', 'completed'], true);
 
         if ($isNowDone && !$wasDone) {
-            $d->update(['completed_at' => now()]);
+            $d->update([
+                'completed_at' => now(),
+                'completed_by' => Auth::id(),
+            ]);
 
             // Notify Telegram group
             try {
-                $d->load(['assignedTo:id,name', 'contract:id,client_name']);
-                $assigneeName    = $d->assignedTo?->name ?? 'Staff';
+                $d->load(['assignedTo:id,name', 'completedBy:id,name', 'contract:id,client_name']);
+                $completerName   = Auth::user()?->name ?? $d->completedBy?->name ?? $d->assignedTo?->name ?? 'Staff';
                 $deliverableName = $d->name ?? 'Deliverable';
                 $clientName      = $d->contract?->client_name ?? '—';
                 $completedDate   = now()->format('d M Y');
                 $message = "✅ <b>Deliverable Completed!</b>\n\n"
-                    . "👤 <b>By:</b> {$assigneeName}\n"
+                    . "👤 <b>By:</b> {$completerName}\n"
                     . "📦 <b>Deliverable:</b> #{$d->id} - {$deliverableName}\n"
                     . "🏢 <b>Client:</b> {$clientName}\n"
                     . "📅 <b>Completed:</b> {$completedDate}";
@@ -1311,10 +1590,13 @@ class ProductionController extends Controller
             }
         } elseif (!$isNowDone && $wasDone) {
             // Reverted from done — clear the completion stamp
-            $d->update(['completed_at' => null]);
+            $d->update([
+                'completed_at' => null,
+                'completed_by' => null,
+            ]);
         }
 
-        $d->load(['period', 'requestedByUser:id,name', 'template:id,name']);
+        $d->load(['period', 'requestedByUser:id,name', 'template:id,name', 'completedBy:id,name', 'assignedTo:id,name']);
 
         self::clearProductionCache();
 
@@ -1420,9 +1702,10 @@ class ProductionController extends Controller
                 $userName = $userObj?->name;
 
                 $query->where(function ($q) use ($me, $userName) {
-                    // Deliverable directly assigned to the user (whole deliverable ownership)
+                    // Deliverable directly assigned to the user (whole deliverable ownership) or completed by user
                     $q->where('assigned_to', $me)
-                      ->orWhere('requested_by_user_id', $me);
+                      ->orWhere('requested_by_user_id', $me)
+                      ->orWhere('completed_by', $me);
 
                     if ($userName) {
                         $q->orWhere('assigned_team', $userName)
@@ -1467,9 +1750,10 @@ class ProductionController extends Controller
                 $base['crm_contract_id']   = $d->crm_contract_id;
                 $base['contract_title']    = $d->contract?->title ?? 'Unknown Contract';
                 $base['client_name']       = $d->contract?->client_name ?? '';
-                $base['assigned_to_name']  = $d->assignedTo?->name;
+                $base['assigned_to_name']  = $d->assignedTo?->name ?? $d->assigned_team ?? ($base['assigned_to_name'] ?? null);
                 $base['assigned_by_name']  = $d->assignedBy?->name;
                 $base['requested_by_name'] = $d->requestedByUser?->name;
+                $base['completed_by_name'] = $d->completedBy?->name ?? ($base['completed_by_name'] ?? null);
                 $base['is_owner']          = $iOwn;
                 return $base;
             })->values()->all();
@@ -2113,7 +2397,12 @@ class ProductionController extends Controller
         ->whereNull('deleted_at');
 
         if ($status = $request->query('status')) {
-            $q->where('status', $status);
+            $stLower = strtolower($status);
+            if (in_array($stLower, ['new', 'submitted', 'pending', 'pending_triage'], true)) {
+                $q->whereIn('status', ['new', 'submitted', 'Submitted', 'pending']);
+            } else {
+                $q->where('status', $status);
+            }
         }
         if ($contractId = $request->query('contract_id')) {
             $q->where('crm_contract_id', $contractId);
@@ -2134,17 +2423,36 @@ class ProductionController extends Controller
             });
         }
 
-        $items = $q->orderByRaw("FIELD(status,'new','approved','converted','rejected')")
+        $items = $q->orderByRaw("FIELD(status,'new','submitted','Submitted','pending','approved','converted','rejected')")
             ->orderBy('created_at', 'desc')
             ->get();
 
+        $summaryTotal     = ProdRequestInbox::whereNull('deleted_at')->count();
+        $summaryNew       = ProdRequestInbox::whereIn('status', ['new', 'submitted', 'Submitted', 'pending'])->where(function ($sq) {
+            $sq->where('type', '!=', 'notification')->orWhereNull('type');
+        })->whereNull('deleted_at')->count();
+        $summaryApproved  = ProdRequestInbox::where('status', 'approved')->where(function ($sq) {
+            $sq->where('type', '!=', 'notification')->orWhereNull('type');
+        })->whereNull('deleted_at')->count();
+        $summaryConverted = ProdRequestInbox::where('status', 'converted')->whereNull('deleted_at')->count();
+        $summaryRejected  = ProdRequestInbox::where('status', 'rejected')->whereNull('deleted_at')->count();
+        $summaryAlerts    = ProdRequestInbox::where('type', 'notification')->whereNull('deleted_at')->count();
+
         return response()->json([
+            'summary' => [
+                'total'          => $summaryTotal,
+                'newIncoming'    => $summaryNew,
+                'readyToConvert' => $summaryApproved,
+                'converted'      => $summaryConverted,
+                'rejected'       => $summaryRejected,
+                'systemAlerts'   => $summaryAlerts,
+            ],
             'data' => $items->map(fn ($i) => [
                 'id'                        => $i->id,
                 'title'                     => $i->title,
                 'type'                      => $i->type,
                 'description'               => $i->description,
-                'status'                    => $i->status,
+                'status'                    => WorkStatus::normalizeRequest($i->status) ?? 'new',
                 'source'                    => $i->source,
                 'requested_by'              => $i->requested_by,
                 'notes'                     => $i->notes,
@@ -2200,6 +2508,8 @@ class ProductionController extends Controller
             'due_date'        => $request->input('due_date'),
         ]);
 
+        self::clearProductionCache();
+
         return response()->json(['data' => $item], 201);
     }
 
@@ -2208,6 +2518,7 @@ class ProductionController extends Controller
     {
         $item = ProdRequestInbox::findOrFail($id);
         $item->update(['status' => 'approved']);
+        self::clearProductionCache();
         return response()->json(['data' => $item->fresh()]);
     }
 
@@ -2244,6 +2555,7 @@ class ProductionController extends Controller
                 }
             }
         });
+        self::clearProductionCache();
         return response()->json(['data' => $item->fresh()]);
     }
 
@@ -2370,6 +2682,7 @@ class ProductionController extends Controller
                         'type'                    => $this->resolveValidType($request->input('type'), $request->input('name') ?: $item->title, $item->service?->name),
                         'due_date'                => $request->due_date,
                         'assigned_team'           => $request->assigned_team,
+                        'assigned_to'             => $request->input('default_assignee_id') ?: $request->input('assigned_to'),
                         'notes'                   => $request->has('notes') ? $request->input('notes') : $item->description,
                         'quota_consumed'          => $adding,
                         'is_extra'                => $isExtra,
@@ -2392,6 +2705,7 @@ class ProductionController extends Controller
                     'status'                  => 'pending',
                     'due_date'                => $request->due_date,
                     'assigned_team'           => $request->assigned_team,
+                    'assigned_to'             => $request->input('default_assignee_id') ?: $request->input('assigned_to'),
                     'notes'                   => $request->has('notes') ? $request->input('notes') : $item->description,
                     'quota_consumed'          => $adding,
                     'request_date'            => $requestDate,
@@ -2468,6 +2782,8 @@ class ProductionController extends Controller
                 $this->autoCreateTasksForDeliverable($deliverable, $item->crm_contract_id);
             }
         });
+
+        self::clearProductionCache();
 
         return response()->json(['success' => true]);
     }
@@ -2556,6 +2872,7 @@ class ProductionController extends Controller
     public function destroyInbox(int $id)
     {
         ProdRequestInbox::findOrFail($id)->delete();
+        self::clearProductionCache();
         return response()->json(['success' => true]);
     }
 }

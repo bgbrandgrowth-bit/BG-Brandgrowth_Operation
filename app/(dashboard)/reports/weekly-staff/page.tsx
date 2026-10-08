@@ -32,7 +32,9 @@ import {
   Minus,
   Layers,
   Download,
+  ChevronDown,
 } from "lucide-react";
+import { generateWeeklyReportPptx } from "@/lib/weekly-report-pptx";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -232,6 +234,8 @@ function WeeklyStaffReportContent() {
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportingPptx, setExportingPptx] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectInput, setShowRejectInput] = useState(false);
@@ -297,7 +301,7 @@ function WeeklyStaffReportContent() {
     } finally {
       setTasksLoading(false);
     }
-  }, [weekStart, report?.user_id, userIdParam]);
+  }, [weekStart, weekEnd, report?.user_id, userIdParam]);
 
   const fetchDeliverables = useCallback(async () => {
     setDeliverablesLoading(true);
@@ -308,13 +312,18 @@ function WeeklyStaffReportContent() {
         `/reports/weekly-staff/deliverables?week_start=${weekStart}${userIdParamStr}`
       );
       const list = Array.isArray(data?.data) ? data.data : [];
-      setDeliverables(list);
+      const scopedList = list.filter((d: any) => {
+        if (!d.due_date) return false;
+        const dDate = d.due_date.slice(0, 10);
+        return dDate >= weekStart && dDate <= weekEnd;
+      });
+      setDeliverables(scopedList);
     } catch {
       setDeliverables([]);
     } finally {
       setDeliverablesLoading(false);
     }
-  }, [weekStart, report?.user_id, userIdParam]);
+  }, [weekStart, weekEnd, report?.user_id, userIdParam]);
 
   const handleGenerate = useCallback(async () => {
     setGenerating(true);
@@ -450,6 +459,47 @@ function WeeklyStaffReportContent() {
       setRejecting(false);
     }
   }
+
+  const handleExportPptx = async () => {
+    try {
+      setExportingPptx(true);
+      setExportMenuOpen(false);
+
+      await generateWeeklyReportPptx({
+        staffName: report?.user?.name || "Staff Member",
+        departmentName: report?.department?.name || "Production",
+        weekStart,
+        weekEnd,
+        status: report?.status || "Draft",
+        kpis: {
+          assignedTasks: kpiAssigned,
+          completedTasks: kpiCompleted,
+          completionRate: kpiCompletion,
+          overdueTasks: kpiOverdue,
+          onTimeRate: kpiOnTime,
+          deliverablesTouched: kpiDeliverables,
+          timeLoggedMinutes: kpiTimeLogged,
+          attendanceDays: kpiAttendance,
+        },
+        tasks,
+        deliverables,
+        commentary: {
+          whatHappened: form.what_happened,
+          whatWentWell: form.what_went_well,
+          whatWentWrong: form.what_went_wrong,
+          whyItWentWrong: form.why_it_went_wrong,
+          rootCauseCategory: form.root_cause_category,
+          supportNeeded: form.support_needed,
+          nextWeekPlan: form.next_week_plan,
+        },
+      });
+    } catch (err: any) {
+      console.error("PPTX Generation Error:", err);
+      alert("Unable to generate PowerPoint report. Please try again.");
+    } finally {
+      setExportingPptx(false);
+    }
+  };
 
   const handleExportExcel = async () => {
     try {
@@ -983,15 +1033,84 @@ function WeeklyStaffReportContent() {
                         <Printer className="w-4 h-4" />
                         <span className="ml-1.5 hidden sm:inline">Print</span>
                       </Button>
-                      <Button
-                        variant="outline" size="sm"
-                        onClick={handleExportExcel}
-                        disabled={exporting}
-                        className="bg-white/10 border-white/30 text-white hover:bg-white/20"
-                      >
-                        {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                        <span className="ml-1.5 hidden sm:inline">{exporting ? "Exporting..." : "Export"}</span>
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          variant="outline" size="sm"
+                          onClick={() => setExportMenuOpen(prev => !prev)}
+                          disabled={exporting || exportingPptx}
+                          className="bg-white/10 border-white/30 text-white hover:bg-white/20 gap-1.5"
+                        >
+                          {exportingPptx ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span className="hidden sm:inline">Generating PowerPoint...</span>
+                            </>
+                          ) : exporting ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span className="hidden sm:inline">Exporting...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Download className="w-4 h-4" />
+                              <span className="hidden sm:inline">Export</span>
+                              <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                            </>
+                          )}
+                        </Button>
+
+                        {exportMenuOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setExportMenuOpen(false)}
+                            />
+                            <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800 animate-in fade-in zoom-in-95 duration-100">
+                              <div className="px-3 py-1.5 border-b border-slate-100">
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                  Export Performance Report
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleExportPptx}
+                                disabled={exportingPptx}
+                                className="w-full flex items-start gap-2.5 px-3 py-2 text-left hover:bg-indigo-50 transition-colors group"
+                              >
+                                <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-orange-200 transition-colors">
+                                  <span className="text-xs font-black">P</span>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">
+                                    PowerPoint Presentation (.pptx)
+                                  </p>
+                                  <p className="text-[10px] text-slate-400">
+                                    Executive meeting slides with native editable fields
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setExportMenuOpen(false); handleExportExcel(); }}
+                                disabled={exporting}
+                                className="w-full flex items-start gap-2.5 px-3 py-2 text-left hover:bg-emerald-50 transition-colors group"
+                              >
+                                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-emerald-200 transition-colors">
+                                  <span className="text-xs font-black">X</span>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 transition-colors">
+                                    Excel Spreadsheet (.xlsx)
+                                  </p>
+                                  <p className="text-[10px] text-slate-400">
+                                    Full tabular raw metrics and task scorecard
+                                  </p>
+                                </div>
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

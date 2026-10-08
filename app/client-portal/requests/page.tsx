@@ -801,6 +801,7 @@ function NewRequestDialog({
   }, [open, preferredDueDate, preferredContractId, editingRequest, allServices])
 
   async function handleSubmit() {
+    if (saving) return
     if (!detectedCategory) { setError("No request form is configured for your available services. Please contact support."); return }
     if (!title.trim()) { setError("Please enter a request title."); return }
     if (!dueDate) { setError("Please enter a due date."); return }
@@ -873,10 +874,12 @@ function NewRequestDialog({
         })
         setDone(true)
         setTimeout(() => { onDone() }, 1400)
+      } else {
+        const errMsg = res?.message || (res?.errors ? Object.values(res.errors as Record<string, string[]>).flat().join(", ") : "Submission failed. Please try again.")
+        setError(errMsg)
       }
-      else setError(res?.message ?? "Submission failed. Please try again.")
-    } catch {
-      setError("Network error. Please try again.")
+    } catch (err: any) {
+      setError(err?.message || "Network error. Please try again.")
     } finally {
       setSaving(false)
     }
@@ -1837,6 +1840,8 @@ export default function ProjectsPage() {
   const normalizeReqStatus = (status: string): "submitted" | "working" | "in_review" | "completed" | "rejected" => normalizeRequestStatus(status)
 
   const REQ_STATUS: Record<string, { bg: string; color: string; label: string }> = {
+    submitted:   { bg: "rgba(245,158,11,0.1)",  color: "#b45309", label: "Submitted" },
+    working:     { bg: "rgba(29,78,216,0.1)",   color: "#1D4ED8", label: "Working" },
     new:         { bg: "rgba(245,158,11,0.1)",  color: "#b45309", label: "Submitted" },
     pending:     { bg: "rgba(245,158,11,0.1)",  color: "#b45309", label: "Submitted" },
     approved:    { bg: "rgba(29,78,216,0.1)",   color: "#1D4ED8", label: "Working" },
@@ -1862,7 +1867,7 @@ export default function ProjectsPage() {
       if (reqFilter !== "all" && normalizeReqStatus(r.status) !== reqFilter) return false
       if (reqPriorityFilter !== "all" && r.priority !== reqPriorityFilter) return false
       if (reqTypeFilter !== "all" && (r.type ?? "other") !== reqTypeFilter) return false
-      if (reqContractFilter === "single" && r.contract_title != null) return false
+      if (reqContractFilter === "single" && !(r.invoice_number || (r.contract_title && r.contract_title.toLowerCase().includes("single")))) return false
       if (reqContractFilter !== "all" && reqContractFilter !== "single" && r.contract_title !== reqContractFilter) return false
       // Due date quick filters
       if (reqDueFilter !== "all") {

@@ -217,39 +217,37 @@ class WeeklyStaffReportController extends Controller
 
     private function buildUserTaskData($staff, Carbon $start, Carbon $end): array
     {
-        // 1. Daily/Timesheet Tasks (Task)
+        // 1. Daily/Timesheet Tasks (Task) - strictly scoped by due_date
         $dailyTasks = Task::where('user_id', $staff->id)
-            ->where(function ($q) use ($start, $end) {
-                $q->whereBetween('due_date', [$start->toDateString(), $end->toDateString()])
-                  ->orWhereBetween('completed_at', [$start->startOfDay(), $end->endOfDay()])
-                  ->orWhere(function ($sq) use ($end) {
-                      $sq->where(function($comp) {
-                              $comp->whereNull('is_completed')->orWhere('is_completed', false);
-                          })
-                          ->whereNotIn('status', ['done', 'completed', 'cancelled'])
-                          ->whereNotNull('due_date')
-                          ->where('due_date', '<=', $end->toDateString());
-                  });
-            })
+            ->where('due_date', '>=', $start->toDateString())
+            ->where('due_date', '<=', $end->toDateString())
             ->select(['id', 'title', 'status', 'priority', 'due_date', 'completed_at', 'updated_at',
                       'estimated_time', 'project', 'client', 'is_completed'])
+            ->orderBy('due_date', 'asc')
             ->get();
 
-        // 2. Production Tasks (ProdTask)
+        // Weekly deliverables due in this week
+        $weeklyDelivIds = ProdDeliverable::where('due_date', '>=', $start->toDateString())
+            ->where('due_date', '<=', $end->toDateString())
+            ->pluck('id');
+
+        // 2. Production Tasks (ProdTask) - strictly belonging to weekly deliverables or standalone
         $prodTasks = ProdTask::with(['deliverable.contract'])
-            ->where(function ($q) use ($staff) {
-                $q->where('assignee_id', $staff->id)
-                  ->orWhereHas('assignees', fn($aq) => $aq->where('users.id', $staff->id));
+            ->where('assignee_id', $staff->id)
+            ->where(function ($q) use ($weeklyDelivIds, $start, $end) {
+                if ($weeklyDelivIds->isNotEmpty()) {
+                    $q->whereIn('prod_deliverable_id', $weeklyDelivIds)
+                      ->orWhere(function ($sq) use ($start, $end) {
+                          $sq->whereNull('prod_deliverable_id')
+                             ->where('due_date', '>=', $start->toDateString())
+                             ->where('due_date', '<=', $end->toDateString());
+                      });
+                } else {
+                    $q->where('due_date', '>=', $start->toDateString())
+                      ->where('due_date', '<=', $end->toDateString());
+                }
             })
-            ->where(function ($q) use ($start, $end) {
-                $q->whereBetween('due_date', [$start->toDateString(), $end->toDateString()])
-                  ->orWhereBetween('completed_at', [$start->startOfDay(), $end->endOfDay()])
-                  ->orWhere(function ($sq) use ($end) {
-                      $sq->whereNotIn('status', ['done', 'completed', 'cancelled'])
-                         ->whereNotNull('due_date')
-                         ->where('due_date', '<=', $end->toDateString());
-                  });
-            })
+            ->orderBy('due_date', 'asc')
             ->get();
 
         // Parse Deliverable IDs from daily task titles
@@ -544,7 +542,8 @@ class WeeklyStaffReportController extends Controller
     {
         $deliverables = ProdDeliverable::with([
             'contract:id,title,client_name',
-            'assignedTo:id,name',
+            'assignedTo:id,name,position',
+            'completedBy:id,name',
             'tasks' => function ($q) {
                 $q->select('id', 'prod_deliverable_id', 'title', 'status', 'due_date', 'completed_at', 'updated_at', 'assignee_id');
             },
@@ -561,57 +560,15 @@ class WeeklyStaffReportController extends Controller
                    ->orWhereHas('assignees', fn($aq) => $aq->where('users.id', $targetUserId));
             });
         })
+        ->where('due_date', '>=', $weekStart->toDateString())
+        ->where('due_date', '<=', $weekEnd->toDateString())
         ->orderBy('due_date')
         ->get();
 
-        return $deliverables->filter(function ($d) use ($weekStart, $weekEnd, $targetUserId) {
+        return $deliverables->map(function ($d) {
             $isCompleted = in_array($d->status, ['completed', 'done']);
-
-            $effCompletedAt = null;
-            if ($isCompleted) {
-                // 1. Prefer actual completion date from child tasks if available
-                $taskCompletedAt = $d->tasks
-                    ->filter(fn($t) => in_array($t->status, ['completed', 'done']))
-                    ->map(fn($t) => $t->completed_at ? Carbon::parse($t->completed_at) : null)
-                    ->filter()
-                    ->max();
-
-                if ($taskCompletedAt) {
-                    $effCompletedAt = $taskCompletedAt;
-                } elseif ($d->completed_at) {
-                    $effCompletedAt = Carbon::parse($d->completed_at);
-                } else {
-                    $effCompletedAt = $d->updated_at ? Carbon::parse($d->updated_at) : null;
-                }
-            }
-
-            $d->effective_completed_at = $effCompletedAt;
-
-            if ($isCompleted) {
-                // Completed deliverables must appear in the week they were actually completed
-                return $effCompletedAt && $effCompletedAt->between($weekStart->startOfDay(), $weekEnd->endOfDay());
-            }
-
-            // Exclude cancelled/archived deliverables
-            if (in_array($d->status, ['cancelled', 'archived'])) {
-                return false;
-            }
-
-            // Uncompleted deliverables:
-            // 1. Due in the current week
-            $dueInRange = $d->due_date && Carbon::parse($d->due_date)->between($weekStart->toDateString(), $weekEnd->toDateString());
-            // 2. Overdue: due on or before current week and still not completed
-            $isOverdue = $d->due_date && Carbon::parse($d->due_date)->lte($weekEnd->toDateString());
-            // 3. Or has tasks assigned to user that are due or in progress in the current week
-            $hasTasksThisWeek = $d->tasks->filter(function($t) use ($weekStart, $weekEnd, $targetUserId) {
-                $isUserTask = ($t->assignee_id == $targetUserId || $t->assignees->contains('id', $targetUserId));
-                return $isUserTask && (
-                    ($t->due_date && Carbon::parse($t->due_date)->between($weekStart->toDateString(), $weekEnd->toDateString()))
-                    || ($t->due_date && Carbon::parse($t->due_date)->lte($weekEnd->toDateString()) && !in_array($t->status, ['done', 'completed', 'cancelled']))
-                );
-            })->isNotEmpty();
-
-            return $dueInRange || $isOverdue || $hasTasksThisWeek;
+            $d->effective_completed_at = $isCompleted ? ($d->completed_at ?? $d->updated_at) : null;
+            return $d;
         });
     }
 
@@ -632,27 +589,61 @@ class WeeklyStaffReportController extends Controller
 
         $targetUser = User::find($targetUserId);
         $targetUserName = $targetUser ? $targetUser->name : '';
+        $targetUserPosition = $targetUser ? $targetUser->position : '';
 
         $filtered = $this->getDeliverablesForWeek($targetUserId, $targetUserName, $weekStart, $weekEnd);
 
         return response()->json([
             'success' => true,
-            'data' => $filtered->values()->map(function ($d) use ($weekEnd) {
+            'data' => $filtered->values()->map(function ($d) use ($weekEnd, $targetUser, $targetUserName, $targetUserPosition) {
                 $isCompleted = in_array($d->status, ['completed', 'done']);
                 $completedAt = $isCompleted ? ($d->effective_completed_at ?? $d->completed_at) : null;
                 $isOverdue = !$isCompleted && $d->due_date && Carbon::parse($d->due_date)->lt(Carbon::now()->startOfDay());
                 $statusDisplay = $isCompleted ? 'done' : ($isOverdue ? 'overdue' : ($d->status ?? 'in_progress'));
 
+                // Determine Role: Priority: 1. Deliverable assignment role 2. Work/production role 3. Position fallback
+                $role = null;
+                if (!empty($d->assignedTo?->position)) {
+                    $role = $d->assignedTo->position;
+                } elseif (!empty($targetUserPosition)) {
+                    $role = $targetUserPosition;
+                } else {
+                    $typeMap = [
+                        'design' => 'Graphic Designer',
+                        'video' => 'Video Editor',
+                        'production' => 'Production Specialist',
+                        'post' => 'Post-Production Editor',
+                        'photo' => 'Photographer',
+                        'content' => 'Content Creator',
+                        'copy' => 'Copywriter',
+                        'social' => 'Social Media Specialist',
+                        'ads' => 'Performance Marketer',
+                        'it_support' => 'IT Support',
+                    ];
+                    $cleanType = strtolower(str_replace(['-', ' '], '_', $d->type ?? ''));
+                    $role = $typeMap[$cleanType] ?? 'Production Specialist';
+                }
+
+                // Determine Completed By
+                $completedByName = null;
+                if ($isCompleted) {
+                    $completedByName = $d->completedBy?->name ?? $d->assignedTo?->name ?? $targetUserName;
+                }
+
                 return [
                     'id'               => $d->id,
                     'name'             => $d->name,
                     'type'             => $d->type,
+                    'role'             => $role,
                     'status'           => $statusDisplay,
                     'due_date'         => $d->due_date ? Carbon::parse($d->due_date)->toDateString() : null,
                     'completed_at'     => $completedAt ? Carbon::parse($completedAt)->toDateTimeString() : null,
+                    'completed_by_name'=> $completedByName,
+                    'owner_name'       => $d->assignedTo?->name ?? $targetUserName,
                     'contract_title'   => $d->contract?->title,
                     'client_name'      => $d->contract?->client_name,
                     'assigned_to_name' => $d->assignedTo?->name,
+                    'result_outcome'   => null,
                 ];
             })->values()
         ]);
@@ -663,57 +654,29 @@ class WeeklyStaffReportController extends Controller
         $targetUser = User::find($targetUserId);
         $targetUserName = $targetUser ? $targetUser->name : '';
 
-        // Query Tasks (Daily + ProdTask)
+        // Query Tasks (Daily + ProdTask) strictly scoped by due_date
         $dailyTasks = Task::where('user_id', $targetUserId)
-            ->where(function ($q) use ($weekStart, $weekEnd) {
-                $q->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-                  ->orWhere(function ($sq) use ($weekStart, $weekEnd) {
-                      $sq->whereBetween('completed_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
-                        ->orWhere(function ($ssq) use ($weekStart, $weekEnd) {
-                            $ssq->whereNull('completed_at')
-                                ->where('is_completed', true)
-                                ->whereBetween('updated_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()]);
-                        });
-                  })
-                  ->orWhere(function ($sq) use ($weekEnd) {
-                      $sq->where(function($comp) {
-                              $comp->whereNull('is_completed')->orWhere('is_completed', false);
-                          })
-                          ->whereNotIn('status', ['done', 'completed', 'cancelled'])
-                          ->whereNotNull('due_date')
-                          ->where('due_date', '<=', $weekEnd->toDateString());
-                  });
-            })
+            ->where('due_date', '>=', $weekStart->toDateString())
+            ->where('due_date', '<=', $weekEnd->toDateString())
             ->get();
 
         $prodTasks = ProdTask::where(function ($q) use ($targetUserId) {
                 $q->where('assignee_id', $targetUserId)
                   ->orWhereHas('assignees', fn($aq) => $aq->where('users.id', $targetUserId));
             })
-            ->where(function ($q) use ($weekStart, $weekEnd) {
-                $q->whereBetween('due_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-                  ->orWhereBetween('completed_at', [$weekStart->startOfDay(), $weekEnd->endOfDay()])
-                  ->orWhere(function ($sq) use ($weekEnd) {
-                      $sq->whereNotIn('status', ['done', 'completed', 'cancelled'])
-                         ->whereNotNull('due_date')
-                         ->where('due_date', '<=', $weekEnd->toDateString());
-                  });
-            })
+            ->where('due_date', '>=', $weekStart->toDateString())
+            ->where('due_date', '<=', $weekEnd->toDateString())
             ->get();
 
         $totalAssigned = $dailyTasks->count() + $prodTasks->count();
 
-        // Completed this week
-        $completedDaily = $dailyTasks->filter(function ($t) use ($weekStart, $weekEnd) {
-            if (!$t->is_completed) return false;
-            $completedAt = $t->completed_at ?? $t->updated_at;
-            return $completedAt && $completedAt->between($weekStart->startOfDay(), $weekEnd->endOfDay());
+        // Completed tasks belonging to this week's due date scope
+        $completedDaily = $dailyTasks->filter(function ($t) {
+            return (bool)$t->is_completed || in_array(strtolower(trim((string)$t->status)), ['done', 'completed']);
         });
 
-        $completedProd = $prodTasks->filter(function ($pt) use ($weekStart, $weekEnd) {
-            if (!in_array($pt->status, ['done', 'completed'])) return false;
-            $completedAt = $pt->completed_at ?? $pt->updated_at;
-            return $completedAt && Carbon::parse($completedAt)->between($weekStart->startOfDay(), $weekEnd->endOfDay());
+        $completedProd = $prodTasks->filter(function ($pt) {
+            return in_array(strtolower(trim((string)$pt->status)), ['done', 'completed']);
         });
 
         $totalCompleted = $completedDaily->count() + $completedProd->count();
@@ -769,6 +732,105 @@ class WeeklyStaffReportController extends Controller
             'attendance_days'      => $attendanceCount,
             'generated_at'         => Carbon::now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * Export PowerPoint (.pptx) report for weekly staff review.
+     */
+    public function exportPptx(Request $request, $staffId)
+    {
+        $user = Auth::user();
+        $targetUserId = (int) $staffId;
+
+        if ($user && $targetUserId !== $user->id && !$user->hasPermission('reports.team.view')) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $weekStartParam = $request->input('weekStart', $request->input('week_start'));
+        $weekEndParam = $request->input('weekEnd', $request->input('week_end'));
+
+        $weekStart = $weekStartParam
+            ? Carbon::parse($weekStartParam)->startOfWeek(Carbon::MONDAY)
+            : Carbon::now()->startOfWeek(Carbon::MONDAY);
+
+        $weekEnd = $weekEndParam
+            ? Carbon::parse($weekEndParam)->endOfWeek(Carbon::SUNDAY)
+            : $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+
+        $targetUser = User::with('departmentRelation')->findOrFail($targetUserId);
+
+        // 1. Get or calculate report summary
+        $report = WeeklyStaffReport::where('user_id', $targetUserId)
+            ->whereDate('week_start', $weekStart->toDateString())
+            ->first();
+
+        $autoSummary = $report && $report->status !== 'draft' && $report->auto_summary_json
+            ? $report->auto_summary_json
+            : $this->calculateAutoSummary($targetUserId, $weekStart, $weekEnd);
+
+        // 2. Query tasks & deliverables using the exact canonical methods
+        $taskData = $this->buildUserTaskData($targetUser, $weekStart, $weekEnd);
+        $tasks = $taskData['tasks'] ?? [];
+
+        $delivData = $this->staffDeliverables($request);
+        $deliverables = json_decode($delivData->getContent(), true)['data'] ?? [];
+
+        // 3. Assemble complete presentation payload
+        $payload = [
+            'staffName' => $targetUser->name,
+            'departmentName' => $targetUser->departmentRelation?->name ?? ($targetUser->department ?? 'Production'),
+            'weekStart' => $weekStart->toDateString(),
+            'weekEnd' => $weekEnd->toDateString(),
+            'status' => $report?->status ?? 'Draft',
+            'kpis' => [
+                'assignedTasks' => (int) ($autoSummary['assigned_tasks'] ?? 0),
+                'completedTasks' => (int) ($autoSummary['completed_tasks'] ?? 0),
+                'completionRate' => (float) ($autoSummary['completion_rate'] ?? 0),
+                'overdueTasks' => (int) ($autoSummary['overdue_tasks'] ?? 0),
+                'onTimeRate' => (float) ($autoSummary['on_time_rate'] ?? 0),
+                'deliverablesTouched' => (int) ($autoSummary['deliverables_touched'] ?? 0),
+                'timeLoggedMinutes' => (int) ($autoSummary['time_logged_minutes'] ?? 0),
+                'attendanceDays' => (int) ($autoSummary['attendance_days'] ?? 0),
+            ],
+            'tasks' => $tasks,
+            'deliverables' => $deliverables,
+            'commentary' => [
+                'whatHappened' => $report?->what_happened,
+                'whatWentWell' => $report?->what_went_well,
+                'whatWentWrong' => $report?->what_went_wrong,
+                'whyItWentWrong' => $report?->why_it_went_wrong,
+                'rootCauseCategory' => $report?->root_cause_category,
+                'supportNeeded' => $report?->support_needed,
+                'nextWeekPlan' => $report?->next_week_plan,
+            ],
+        ];
+
+        // 4. Invoke node CLI bridge
+        $tempJson = tempnam(sys_get_temp_dir(), 'pptx_json_');
+        $tempPptx = tempnam(sys_get_temp_dir(), 'pptx_out_') . '.pptx';
+        file_put_contents($tempJson, json_encode($payload));
+
+        $projectRoot = base_path('..');
+        $scriptPath = $projectRoot . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'export-weekly-report-pptx.js';
+
+        $cmd = "node " . escapeshellarg($scriptPath) . " " . escapeshellarg($tempPptx) . " " . escapeshellarg($tempJson);
+        exec($cmd, $output, $returnCode);
+
+        @unlink($tempJson);
+
+        if ($returnCode !== 0 || !file_exists($tempPptx)) {
+            @unlink($tempPptx);
+            return response()->json(['success' => false, 'message' => 'Unable to generate PowerPoint report.'], 500);
+        }
+
+        $staffClean = preg_replace('/[^a-zA-Z0-9_\-]/', '', str_replace(' ', '_', $targetUser->name));
+        $startClean = $weekStart->format('d-M-Y');
+        $endClean = $weekEnd->format('d-M-Y');
+        $fileName = "Weekly_Report_{$staffClean}_{$startClean}_to_{$endClean}.pptx";
+
+        return response()->download($tempPptx, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ])->deleteFileAfterSend(true);
     }
 }
 

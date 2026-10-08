@@ -5,7 +5,7 @@ import {
   ChevronRight, ChevronDown, CheckCircle2, AlertCircle,
   Calendar, Users, Search, X, Layers, Briefcase, Activity
 } from "lucide-react"
-import type { ProductionBundle } from "@/lib/production-api"
+import { type ProductionBundle, getBundleDeliverableMonths } from "@/lib/production-api"
 import { cn } from "@/lib/utils"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -57,77 +57,6 @@ export interface MonthGroupData {
   doneTasks: number
   overdueTasks: number
   contractsCount: number
-}
-
-/** Dynamically resolves contract month from start_date, end_date, or contract title */
-function resolveBundleMonth(b: ProductionBundle, currentYear: number, currentMonth: number): {
-  key: string
-  label: string
-  shortLabel: string
-  year: number
-  month: number
-  isCurrent: boolean
-} {
-  // 1. Check title pattern first (e.g. "HR_April 2026", "BG DigitalM_May 2026", "Magic Iron_August 2026")
-  const match = b.title?.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[_\s]+(\d{4})/i)
-  if (match) {
-    const mStr = match[1].toLowerCase().slice(0, 3)
-    const y = parseInt(match[2], 10)
-    const mIdx = SHORT_MONTHS.findIndex(sm => sm.toLowerCase() === mStr)
-    if (mIdx !== -1 && y) {
-      const m = mIdx + 1
-      return {
-        key: `${y}-${String(m).padStart(2, "0")}`,
-        label: `${MONTH_NAMES[mIdx]} ${y}`,
-        shortLabel: `${SHORT_MONTHS[mIdx]} '${String(y).slice(-2)}`,
-        year: y,
-        month: m,
-        isCurrent: y === currentYear && m === currentMonth,
-      }
-    }
-  }
-
-  // 2. Check start_date (standard "YYYY-MM-DD")
-  if (b.start_date) {
-    const raw = String(b.start_date).slice(0, 10)
-    const [y, m] = raw.split("-").map(Number)
-    if (y && m && m >= 1 && m <= 12) {
-      return {
-        key: `${y}-${String(m).padStart(2, "0")}`,
-        label: `${MONTH_NAMES[m - 1]} ${y}`,
-        shortLabel: `${SHORT_MONTHS[m - 1]} '${String(y).slice(-2)}`,
-        year: y,
-        month: m,
-        isCurrent: y === currentYear && m === currentMonth,
-      }
-    }
-  }
-
-  // 3. Check end_date as secondary fallback
-  if (b.end_date) {
-    const raw = String(b.end_date).slice(0, 10)
-    const [y, m] = raw.split("-").map(Number)
-    if (y && m && m >= 1 && m <= 12) {
-      return {
-        key: `${y}-${String(m).padStart(2, "0")}`,
-        label: `${MONTH_NAMES[m - 1]} ${y}`,
-        shortLabel: `${SHORT_MONTHS[m - 1]} '${String(y).slice(-2)}`,
-        year: y,
-        month: m,
-        isCurrent: y === currentYear && m === currentMonth,
-      }
-    }
-  }
-
-  // 4. Undated / general ongoing contracts
-  return {
-    key: "9999-99",
-    label: "Ongoing Work",
-    shortLabel: "Ongoing",
-    year: 9999,
-    month: 99,
-    isCurrent: false,
-  }
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -216,7 +145,7 @@ export default function ContractSidePanel({
     })
   }, [bundles, search])
 
-  // ── 100% Dynamic Month Grouping: Month > Company or Client > Contracts ─────
+  // ── 100% Dynamic Month Grouping based strictly on deliverable dueDate ─────
   const monthGroups = useMemo<MonthGroupData[]>(() => {
     const map = new Map<string, {
       key: string
@@ -234,58 +163,87 @@ export default function ContractSidePanel({
     }>()
 
     for (const b of filteredBundles) {
-      const info = resolveBundleMonth(b, currentYear, currentMonth)
+      const bMonths = getBundleDeliverableMonths(b, currentYear, currentMonth)
+      const targetMonths = bMonths.length > 0 ? bMonths : [{
+        key: "unscheduled",
+        year: 9999,
+        month: 99,
+        label: "Unscheduled",
+        shortLabel: "Unscheduled",
+        isCurrent: false,
+        totalDeliverables: 0,
+        doneDeliverables: 0,
+        totalTasks: b.stats?.total_tasks ?? 0,
+        doneTasks: b.stats?.done_tasks ?? 0,
+        overdueTasks: b.stats?.overdue_tasks ?? 0,
+      }]
 
-      if (!map.has(info.key)) {
-        map.set(info.key, {
-          ...info,
-          clientMap: new Map(),
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          overdueTasks: 0,
-          contractsCount: 0,
-        })
-      }
+      for (const info of targetMonths) {
+        if (!map.has(info.key)) {
+          map.set(info.key, {
+            ...info,
+            clientMap: new Map(),
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+            contractsCount: 0,
+          })
+        }
 
-      const group = map.get(info.key)!
-      group.contractsCount++
-      const delivs = b.stats?.total_deliverables ?? (b.deliverables?.length ?? 0)
-      group.totalDeliverables += delivs
-      group.totalTasks += b.stats?.total_tasks ?? 0
-      group.doneTasks += b.stats?.done_tasks ?? 0
-      group.overdueTasks += b.stats?.overdue_tasks ?? 0
+        const group = map.get(info.key)!
+        group.contractsCount++
+        const delivs = info.totalDeliverables
+        group.totalDeliverables += delivs
+        group.totalTasks += info.totalTasks
+        group.doneTasks += info.doneTasks
+        group.overdueTasks += info.overdueTasks
 
-      const cName = b.client_name || "Unknown Client"
-      if (!group.clientMap.has(cName)) {
-        group.clientMap.set(cName, {
-          clientName: cName,
-          monthlyContracts: [],
-          singleContracts: [],
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          contractsCount: 0,
-        })
-      }
-      const cData = group.clientMap.get(cName)!
-      cData.contractsCount++
-      cData.totalDeliverables += delivs
-      cData.totalTasks += b.stats?.total_tasks ?? 0
-      cData.doneTasks += b.stats?.done_tasks ?? 0
+        const cName = b.client_name || "Unknown Client"
+        if (!group.clientMap.has(cName)) {
+          group.clientMap.set(cName, {
+            clientName: cName,
+            monthlyContracts: [],
+            singleContracts: [],
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            contractsCount: 0,
+          })
+        }
+        const cData = group.clientMap.get(cName)!
+        cData.contractsCount++
+        cData.totalDeliverables += delivs
+        cData.totalTasks += info.totalTasks
+        cData.doneTasks += info.doneTasks
 
-      if (isSingleContract(b)) {
-        cData.singleContracts.push(b)
-      } else {
-        cData.monthlyContracts.push(b)
+        const scopedBundle: ProductionBundle = {
+          ...b,
+          viewing_month: info.key,
+          viewing_month_label: info.label,
+          stats: {
+            ...b.stats,
+            total_deliverables: info.totalDeliverables,
+            done_deliverables: info.doneDeliverables,
+            total_tasks: info.totalTasks,
+            done_tasks: info.doneTasks,
+            overdue_tasks: info.overdueTasks,
+          }
+        }
+
+        if (isSingleContract(b)) {
+          cData.singleContracts.push(scopedBundle)
+        } else {
+          cData.monthlyContracts.push(scopedBundle)
+        }
       }
     }
 
     // Sort months chronologically (newest months / current work at the top)
     const sorted = Array.from(map.values())
       .sort((a, b) => {
-        if (a.key === "9999-99") return 1
-        if (b.key === "9999-99") return -1
+        if (a.key === "unscheduled" || a.key === "9999-99") return 1
+        if (b.key === "unscheduled" || b.key === "9999-99") return -1
         return b.key.localeCompare(a.key)
       })
       .map(mGrp => ({
@@ -732,7 +690,8 @@ export default function ContractSidePanel({
                 {/* Active contracts */}
                 {active.map(b => {
                   const isSel = selectedId === b.id
-                  const info = resolveBundleMonth(b, currentYear, currentMonth)
+                  const months = getBundleDeliverableMonths(b, currentYear, currentMonth)
+                  const subLabel = months.map(m => m.shortLabel || m.label).join(", ") || b.package_name || b.service || "Contract"
                   return (
                     <button
                       key={b.id}
@@ -754,7 +713,7 @@ export default function ContractSidePanel({
                           {b.title}
                         </p>
                         <p className="text-[10px] text-gray-400 leading-tight">
-                          {info.label}
+                          {subLabel}
                         </p>
                       </div>
                       {(inboxCounts[b.id] ?? 0) > 0 && (

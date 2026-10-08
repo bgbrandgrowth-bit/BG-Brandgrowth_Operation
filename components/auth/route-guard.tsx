@@ -22,7 +22,19 @@ import { Loader2 } from "lucide-react"
 import { useEffect, useMemo } from "react"
 
 // Routes that skip the permission check entirely (auth-layer handles them)
-const ALWAYS_ALLOWED = new Set(["/login", "/signup", "/forgot-password", "/profile"])
+const ALWAYS_ALLOWED = new Set([
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/profile",
+  "/training",
+  "/training/overview",
+  "/training/knowledge",
+  "/training/knowledge-share",
+  "/training/programs",
+  "/training/consulting",
+  "/programs",
+])
 
 function findMatchedPermissions(pathname: string): string[] | null {
   // 1. Exact match first
@@ -54,6 +66,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
 
   const isAllowed = useMemo(() => {
     if (ALWAYS_ALLOWED.has(pathname ?? "")) return true
+    if (pathname?.startsWith("/training") || pathname?.startsWith("/programs")) return true
     
     const requiredPerms = findMatchedPermissions(pathname ?? "")
     

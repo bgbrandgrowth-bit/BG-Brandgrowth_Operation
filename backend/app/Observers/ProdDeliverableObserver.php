@@ -14,12 +14,19 @@ class ProdDeliverableObserver
     public function saving(ProdDeliverable $deliverable): void
     {
         $isCompleted = in_array(strtolower((string) $deliverable->status), ['completed', 'done'], true);
-        if ($isCompleted && ! $deliverable->completed_at && $deliverable->isDirty('status')) {
-            $deliverable->completed_at = now();
-        } else {
-            if (! $isCompleted) {
+        $wasCompleted = in_array(strtolower((string) $deliverable->getOriginal('status')), ['completed', 'done'], true);
+
+        if ($deliverable->isDirty('status')) {
+            if ($isCompleted && !$wasCompleted) {
+                $deliverable->completed_at = now();
+                $deliverable->completed_by = \Illuminate\Support\Facades\Auth::id() ?: $deliverable->completed_by;
+            } elseif (!$isCompleted && $wasCompleted) {
                 $deliverable->completed_at = null;
+                $deliverable->completed_by = null;
             }
+        } elseif ($deliverable->isDirty('completed_by')) {
+            // Guard against arbitrary tampering of completed_by without status change
+            $deliverable->completed_by = $deliverable->getOriginal('completed_by');
         }
     }
 
@@ -106,6 +113,44 @@ class ProdDeliverableObserver
 
             if ($toStatus === '' || $toStatus === $fromStatus) {
                 return;
+            }
+
+            $wasDone = in_array($fromStatus, ['done', 'completed'], true);
+            $isNowDone = in_array($toStatus, ['done', 'completed'], true);
+
+            // Audit history logging for completion / reopen
+            if ($isNowDone && !$wasDone) {
+                \App\Models\ActivityLog::record(
+                    'completed',
+                    $deliverable,
+                    [
+                        'status' => $deliverable->getOriginal('status'),
+                        'completed_at' => null,
+                        'completed_by' => null,
+                    ],
+                    [
+                        'status' => $deliverable->status,
+                        'completed_at' => $deliverable->completed_at?->toISOString(),
+                        'completed_by' => $deliverable->completed_by,
+                    ],
+                    'staff_dashboard'
+                );
+            } elseif (!$isNowDone && $wasDone) {
+                \App\Models\ActivityLog::record(
+                    'reopened',
+                    $deliverable,
+                    [
+                        'status' => $deliverable->getOriginal('status'),
+                        'completed_at' => $deliverable->getOriginal('completed_at'),
+                        'completed_by' => $deliverable->getOriginal('completed_by'),
+                    ],
+                    [
+                        'status' => $deliverable->status,
+                        'completed_at' => null,
+                        'completed_by' => null,
+                    ],
+                    'staff_dashboard'
+                );
             }
 
             // Only propagate status down to tasks if the change did NOT originate from child tasks
@@ -214,5 +259,15 @@ class ProdDeliverableObserver
         } catch (\Throwable $e) {
             Log::warning('ProdDeliverableObserver@updated failed for deliverable ' . $deliverable->id . ': ' . $e->getMessage());
         }
+    }
+
+    public function saved(ProdDeliverable $deliverable): void
+    {
+        \App\Http\Controllers\Api\Work\ProductionController::clearProductionCache();
+    }
+
+    public function deleted(ProdDeliverable $deliverable): void
+    {
+        \App\Http\Controllers\Api\Work\ProductionController::clearProductionCache();
     }
 }

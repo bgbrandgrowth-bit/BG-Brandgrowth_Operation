@@ -170,13 +170,6 @@ class ProdDeliverable extends Model
             $wasDone   = in_array((string) $this->status, ['done', 'completed'], true);
             $extra = [];
             if ($isNowDone && !$wasDone) {
-                $isDeliverableOwner = empty($this->assigned_to)
-                    || (int) $this->assigned_to === (int) $actorId
-                    || (int) $this->requested_by_user_id === (int) $actorId
-                    || (int) $this->assigned_by === (int) $actorId;
-                if (!$isDeliverableOwner) {
-                    return;
-                }
                 $extra['completed_at'] = now();
                 $extra['completed_by'] = $actorId ?: \Illuminate\Support\Facades\Auth::id();
             } elseif (!$isNowDone && $wasDone) {

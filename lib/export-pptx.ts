@@ -133,7 +133,7 @@ function statusBadge(s: Sld, x: number, y: number, w: number, h: number, label: 
 const TH = (text: string, align: "left"|"center"|"right" = "left", colSpan?: number): any => ({
   text, options: {
     bold: true, fontSize: 9, color: C.white, align,
-    fill: { color: C.navy }, valign: "middle",
+    fill: { color: C.navy }, valign: "middle", fontFace: "Segoe UI",
     margin: [3, 5, 3, 5],
     ...(colSpan ? { colspan: colSpan } : {}),
   },
@@ -141,7 +141,7 @@ const TH = (text: string, align: "left"|"center"|"right" = "left", colSpan?: num
 
 const TD = (text: string, opts: any = {}): any => ({
   text, options: {
-    fontSize: 9, color: C.slate700, align: "left", valign: "middle",
+    fontSize: 9, color: C.slate700, align: "left", valign: "middle", fontFace: "Segoe UI",
     margin: [3, 5, 3, 5],
     ...opts,
   },
@@ -311,14 +311,36 @@ function slide03TeamPerformance(pptx: PPT, o: ExportOpts, n: number, total: numb
   }
 
   const rows: any[][] = [
-    [TH("Team Member"), TH("Position"), TH("Assigned", "center"), TH("Completed", "center"), TH("In Progress", "center"), TH("Pending", "center"), TH("Overdue", "center"), TH("Rate %", "center"), TH("Time Logged", "center")],
+    [
+      TH("Team Member"),
+      TH("Position"),
+      TH("Deliverables", "center"),
+      TH("Assigned Tasks", "center"),
+      TH("Completed Tasks", "center"),
+      TH("In Progress", "center"),
+      TH("Pending", "center"),
+      TH("Overdue", "center"),
+      TH("Rate %", "center"),
+      TH("Time Logged", "center"),
+    ],
     ...o.teamWorkload.slice(0, 14).map((m: any, i: number) => {
       const rate   = Number(m.completion_rate) || 0;
       const rColor = rate >= 80 ? C.green : rate >= 50 ? C.amber : C.red;
       const fill   = { color: i % 2 === 0 ? C.white : C.slate50 };
+      const delivCount = m.deliverables_count !== undefined
+        ? Number(m.deliverables_count)
+        : m.completed_deliverables !== undefined
+        ? Number(m.completed_deliverables)
+        : (o.deliverables || []).filter((d: any) =>
+            (d.assigned_to && String(d.assigned_to) === String(m.user_id)) ||
+            (d.assigned_staff_id && String(d.assigned_staff_id) === String(m.user_id)) ||
+            (d.assigned_staff && d.assigned_staff === m.name)
+          ).length;
+
       return [
         TD(cut(m.name || "—", 22),              { bold: true, color: C.navy,    fill }),
         TD(cut(m.position || "—", 20),          { fill }),
+        TDNum(String(delivCount || 0),          delivCount > 0 ? C.blue : C.slate400   ),
         TDNum(String(m.assigned_tasks   || 0),  undefined                              ),
         TDNum(String(m.completed_tasks  || 0),  C.green                                ),
         TDNum(String(m.in_progress_tasks|| 0),  C.blueLight                            ),
@@ -331,8 +353,8 @@ function slide03TeamPerformance(pptx: PPT, o: ExportOpts, n: number, total: numb
   ];
 
   s.addTable(rows, {
-    x: 0.35, y: 1.1, w: W - 0.7, h: 6.0,
-    rowH: 0.36, colW: [1.85, 1.55, 0.88, 0.92, 0.92, 0.8, 0.78, 0.82, 1.0],
+    x: 0.5, y: 1.1, w: W - 1.0, h: 6.0,
+    rowH: 0.36, colW: [2.1, 1.7, 1.2, 0.95, 0.95, 0.95, 0.85, 0.85, 0.9, 1.1],
     border: { type: "solid", color: C.slate200, pt: 1 },
     autoPage: false,
   });
@@ -350,39 +372,52 @@ function slide04DeliverablesSummary(pptx: PPT, o: ExportOpts, tracker: { current
     return;
   }
 
-  const pageSize = 14;
+  const pageSize = 11;
   const pages = Math.ceil(items.length / pageSize);
 
   for (let p = 0; p < pages; p++) {
     const s = pptx.addSlide();
     const pageLabel = pages > 1 ? ` (${p + 1}/${pages})` : "";
-    addHeader(s, `Deliverables Summary${pageLabel}`, `All project deliverables  |  ${o.periodLabel}`, tracker.current++, tracker.total);
+    addHeader(s, `Deliverables Summary${pageLabel}`, `All project deliverables  |  ${o.periodLabel}  |  RUNTIME TEST — RESULT COLUMN BUILD V2`, tracker.current++, tracker.total);
 
     const chunk = items.slice(p * pageSize, (p + 1) * pageSize);
 
     const rows: any[][] = [
-      [TH("#","center"), TH("Deliverable Name"), TH("Type","center"), TH("Assigned To"), TH("Customer"), TH("Request Date","center"), TH("Due Date","center"), TH("Status","center"), TH("Progress","center")],
+      [
+        TH("#", "center"),
+        TH("Deliverable Name"),
+        TH("Type", "center"),
+        TH("Assigned To"),
+        TH("Customer"),
+        TH("Request Date", "center"),
+        TH("Due Date", "center"),
+        TH("Status", "center"),
+        TH("Progress", "center"),
+        TH("Result / Outcome", "left"),
+      ],
       ...chunk.map((item: any, i: number) => {
         const st = (item.status || "").toLowerCase();
         const { fg } = statusColor(st);
         const fill = { color: i % 2 === 0 ? C.white : C.slate50 };
+        const storedResult = item.result_outcome || item.result || item.outcome || item.achievementResult || item.deliveryResult || item.delivery_result || "";
         return [
           TDNum(String(p * pageSize + i + 1)),
-          TD(cut(item.name || item.title || "—", 30), { bold: true, color: C.navy, fill }),
-          { text: item.type ? cut(item.type, 14) : "—", options: { fontSize: 8, bold: true, color: C.blue, align: "center", valign: "middle", margin: [3,5,3,5], fill } },
+          TD(cut(item.name || item.title || "—", 50), { bold: true, color: C.navy, fill }),
+          { text: item.type ? cut(item.type, 14) : "—", options: { fontSize: 8, bold: true, color: C.blue, align: "center", valign: "middle", margin: [3, 5, 3, 5], fill, fontFace: "Segoe UI" } },
           TD(cut(item.assigned_staff || item.assignee || "—", 18), { fill }),
           TD(cut(item.customer_name || "—", 18), { fill }),
           TDNum(fmtDate(item.request_date)),
           TDNum(fmtDate(item.due_date)),
-          { text: st.replace(/_/g, " ").toUpperCase(), options: { fontSize: 8, bold: true, color: fg, align: "center", valign: "middle", margin: [3,5,3,5], fill } },
+          { text: st.replace(/_/g, " ").toUpperCase(), options: { fontSize: 8, bold: true, color: fg, align: "center", valign: "middle", margin: [3, 5, 3, 5], fill, fontFace: "Segoe UI" } },
           TDNum(item.progress_pct != null ? pct(item.progress_pct) : "—"),
+          TD(storedResult, { fill, align: "left", fontSize: 8.5 }),
         ];
       }),
     ];
 
     s.addTable(rows, {
       x: 0.35, y: 1.1, w: W - 0.7, h: 6.05,
-      rowH: 0.35, colW: [0.45, 2.85, 1.1, 1.55, 1.65, 1.25, 1.25, 1.3, 1.2],
+      rowH: 0.38, colW: [0.38, 2.70, 0.90, 1.35, 1.40, 1.00, 1.00, 0.95, 0.85, 2.10],
       border: { type: "solid", color: C.slate200, pt: 1 },
       autoPage: false,
     });
@@ -928,46 +963,103 @@ export interface ExportOpts {
 
 // ─── Main export function ─────────────────────────────────────────────────────
 
-export async function exportToPowerPoint(opts: ExportOpts): Promise<void> {
-  if (!opts.deliverables?.length && !opts.tasks?.length && !opts.teamWorkload?.length) {
-    throw new Error("No report data available to export.");
-  }
+// ─── Presentation Builder ───────────────────────────────────────────────────
+
+async function buildPresentation(opts: ExportOpts) {
+  const wStart = opts.weekStart ? opts.weekStart.slice(0, 10) : "";
+  const wEnd   = opts.weekEnd ? opts.weekEnd.slice(0, 10) : "";
+
+  const scopedDeliverables = (opts.deliverables || []).filter((d: any) => {
+    if (!d.due_date) return false;
+    const date = String(d.due_date).slice(0, 10);
+    return (!wStart || date >= wStart) && (!wEnd || date <= wEnd);
+  }).sort((a: any, b: any) => {
+    const dueA = String(a.due_date || "9999-99-99").slice(0, 10);
+    const dueB = String(b.due_date || "9999-99-99").slice(0, 10);
+    if (dueA !== dueB) return dueA.localeCompare(dueB);
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+
+  const scopedDelivIdSet = new Set(scopedDeliverables.map((d: any) => String(d.id)));
+
+  // Tasks belonging to the week's Deliverables, OR standalone tasks due in the week
+  const scopedTasks = (opts.tasks || []).filter((t: any) => {
+    const dId = t.deliverable_id || t.prod_deliverable_id;
+    if (dId && scopedDelivIdSet.has(String(dId))) return true;
+    if (!t.due_date) return false;
+    const d = String(t.due_date).slice(0, 10);
+    return (!wStart || d >= wStart) && (!wEnd || d <= wEnd);
+  }).sort((a: any, b: any) => {
+    const dueA = String(a.due_date || "9999-99-99").slice(0, 10);
+    const dueB = String(b.due_date || "9999-99-99").slice(0, 10);
+    if (dueA !== dueB) return dueA.localeCompare(dueB);
+    return String(a.title || "").localeCompare(String(b.title || ""));
+  });
+
+  const cleanOpts: ExportOpts = {
+    ...opts,
+    tasks: scopedTasks,
+    deliverables: scopedDeliverables,
+  };
 
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pptx = new PptxGenJS();
 
   // Presentation metadata
   pptx.layout  = "LAYOUT_WIDE";
-  pptx.title   = `Weekly Team Report \u2014 ${opts.periodLabel}`;
-  pptx.subject = `${opts.deptName} Department \u2014 Weekly Team Report`;
-  pptx.author  = opts.managerName || "Brand Growth";
+  pptx.title   = `Weekly Team Report \u2014 ${cleanOpts.periodLabel}`;
+  pptx.subject = `${cleanOpts.deptName} Department \u2014 Weekly Team Report`;
+  pptx.author  = cleanOpts.managerName || "Brand Growth";
   pptx.company = "Brand Growth Digital Agency";
 
-  const delivPages = Math.max(1, Math.ceil((opts.deliverables?.length || 0) / 14));
-  const taskPages  = Math.max(1, Math.ceil((opts.tasks?.length || 0) / 14));
-  const staffRefl  = (opts.staffReflections || []).filter((m: any) => m.has_submitted || m.what_went_well || m.what_went_wrong || m.support_needed);
+  const delivPages = Math.max(1, Math.ceil((scopedDeliverables.length || 0) / 11));
+  const taskPages  = Math.max(1, Math.ceil((scopedTasks.length || 0) / 14));
+  const staffRefl  = (cleanOpts.staffReflections || []).filter((m: any) => m.has_submitted || m.what_went_well || m.what_went_wrong || m.support_needed);
   const reflPages  = Math.max(1, Math.ceil(staffRefl.length / 5));
   const TOTAL = 9 + delivPages + taskPages + reflPages;
   const tracker = { current: 2, total: TOTAL };
 
   // Build slides in order
-  slide01Cover(pptx, opts);
-  slide02Overview(pptx, opts, tracker.current++, tracker.total);
-  slide03TeamPerformance(pptx, opts, tracker.current++, tracker.total);
-  slide04DeliverablesSummary(pptx, opts, tracker);
-  slide05TasksSummary(pptx, opts, tracker);
-  slide05CompletedWork(pptx, opts, tracker.current++, tracker.total);
-  slide06PendingOverdue(pptx, opts, tracker.current++, tracker.total);
-  slide07ProgressCharts(pptx, opts, tracker.current++, tracker.total);
-  slide08AchievementsIssues(pptx, opts, tracker.current++, tracker.total);
-  slide08bTeamMemberReflections(pptx, opts, tracker);
-  slide09NextWeekPlan(pptx, opts, tracker.current++, tracker.total);
-  slide10ExecutiveSummary(pptx, opts, tracker.current++, tracker.total);
+  slide01Cover(pptx, cleanOpts);
+  slide02Overview(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide03TeamPerformance(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide04DeliverablesSummary(pptx, cleanOpts, tracker);
+  slide05TasksSummary(pptx, cleanOpts, tracker);
+  slide05CompletedWork(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide06PendingOverdue(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide07ProgressCharts(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide08AchievementsIssues(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide08bTeamMemberReflections(pptx, cleanOpts, tracker);
+  slide09NextWeekPlan(pptx, cleanOpts, tracker.current++, tracker.total);
+  slide10ExecutiveSummary(pptx, cleanOpts, tracker.current++, tracker.total);
 
-  // File name: Weekly_Team_Report_2026-09-01_2026-09-07.pptx
-  const start = opts.weekStart || "";
-  const end   = opts.weekEnd   || "";
-  const fileName = `Weekly_Team_Report_${start}_${end}.pptx`;
+  const start = cleanOpts.weekStart || "";
+  const end   = cleanOpts.weekEnd   || "";
+  const fileName = `Weekly_Team_Report_V2_ResultColumn_${start}_${end}.pptx`;
 
+  return { pptx, fileName };
+}
+
+// ─── Main export function (Browser download) ──────────────────────────────────
+
+export async function exportToPowerPoint(opts: ExportOpts): Promise<void> {
+  if (!opts.deliverables?.length && !opts.tasks?.length && !opts.teamWorkload?.length) {
+    throw new Error("No report data available to export.");
+  }
+
+  const { pptx, fileName } = await buildPresentation(opts);
+  console.log("[WEEKLY TEAM PPT] USING GENERATOR V2 RESULT COLUMN", fileName);
   await pptx.writeFile({ fileName });
+}
+
+// ─── Buffer export function (Node.js backend) ─────────────────────────────────
+
+export async function exportToPowerPointBuffer(opts: ExportOpts): Promise<{ buffer: Buffer; fileName: string }> {
+  if (!opts.deliverables?.length && !opts.tasks?.length && !opts.teamWorkload?.length) {
+    throw new Error("No report data available to export.");
+  }
+
+  const { pptx, fileName } = await buildPresentation(opts);
+  const buffer = (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+  return { buffer, fileName };
 }

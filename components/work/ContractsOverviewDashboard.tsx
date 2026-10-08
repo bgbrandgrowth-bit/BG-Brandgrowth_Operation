@@ -6,12 +6,12 @@ import {
   Sparkles, TrendingUp, Users, Inbox as InboxIcon, Filter, Search, BarChart3,
   Building2, Package, ShieldAlert, Zap, Check, Eye, Layers, ChevronUp, Coins, History
 } from "lucide-react"
-import { type ProductionBundle, type ProductionStats } from "@/lib/production-api"
+import { type ProductionBundle, type ProductionStats, getBundleDeliverableMonths } from "@/lib/production-api"
 
 interface ContractsOverviewDashboardProps {
   bundles: ProductionBundle[]
   stats: ProductionStats | null
-  onSelectContract: (contractId: number) => void
+  onSelectContract: (contractId: number, monthKey?: string) => void
   onOpenNewRequest?: () => void
   onOpenTaskBoard?: (duePreset?: string) => void
   onOpenDeliverables?: () => void
@@ -67,50 +67,7 @@ export default function ContractsOverviewDashboard({
     return new Date(nextMonthYear, nextMonthNum - 1, 1).toLocaleDateString("en-US", { month: "short" }).toLowerCase() + ` '${String(nextMonthYear).slice(-2)}`
   }, [nextMonthYear, nextMonthNum])
 
-  // ── Month resolver for each contract ─────────────────────────────────────────
-  const resolveContractMonth = (b: ProductionBundle) => {
-    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-    const match = b.title?.match(/(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[_\s]+(\d{4})/i)
-    if (match) {
-      const mStr = match[1].toLowerCase().slice(0, 3)
-      const y = parseInt(match[2], 10)
-      const SHORT_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-      const mIdx = SHORT_MONTHS.indexOf(mStr)
-      if (mIdx !== -1 && y) {
-        const m = mIdx + 1
-        return {
-          key: `${y}-${String(m).padStart(2, "0")}`,
-          label: `${MONTHS[mIdx]} ${y}`,
-          shortLabel: `${SHORT_MONTHS[mIdx]} '${String(y).slice(-2)}`,
-          year: y,
-          month: m,
-          isCurrent: y === curYear && m === curMonth,
-        }
-      }
-    }
-    if (b.start_date) {
-      const raw = String(b.start_date).slice(0, 10)
-      const [y, m] = raw.split("-").map(Number)
-      if (y && m && m >= 1 && m <= 12) {
-        return {
-          key: `${y}-${String(m).padStart(2, "0")}`,
-          label: `${MONTHS[m - 1]} ${y}`,
-          shortLabel: `${MONTHS[m - 1].slice(0, 3)} '${String(y).slice(-2)}`,
-          year: y,
-          month: m,
-          isCurrent: y === curYear && m === curMonth,
-        }
-      }
-    }
-    return {
-      key: "ongoing",
-      label: "Ongoing Work",
-      shortLabel: "Ongoing",
-      year: 9999,
-      month: 99,
-      isCurrent: false,
-    }
-  }
+  // ── Month breakdown derived strictly from deliverable due dates ──────────────
 
   // ── Overall Aggregate Metrics ────────────────────────────────────────────────
   const overallMetrics = useMemo(() => {
@@ -160,6 +117,8 @@ export default function ContractsOverviewDashboard({
   }, [bundles, today])
 
   // ── Month Breakdown Groups (Level 1: Month > Level 2: Client > Level 3: Contracts) ──
+  // Authoritative rule: Month is determined purely by deliverable dueDate.
+  // One contract can appear across multiple months if its deliverables span multiple months.
   const monthGroups = useMemo(() => {
     interface ClientGroup {
       clientName: string
@@ -191,79 +150,112 @@ export default function ContractsOverviewDashboard({
     }>()
 
     for (const b of bundles) {
-      const mInfo = resolveContractMonth(b)
-      if (!map.has(mInfo.key)) {
-        const isCurrent = mInfo.key === currentMonthKey
-        const isLastMonth = mInfo.key === lastMonthKey
-        const isFuture = mInfo.key >= nextMonthKey
-        const isArchive = !isCurrent && !isLastMonth && !isFuture
+      const bMonths = getBundleDeliverableMonths(b, curYear, curMonth)
+      // If a contract has no deliverables, group under unscheduled
+      const targetMonths = bMonths.length > 0 ? bMonths : [{
+        key: "unscheduled",
+        year: 9999,
+        month: 99,
+        label: "Unscheduled",
+        shortLabel: "Unscheduled",
+        isCurrent: false,
+        totalDeliverables: 0,
+        doneDeliverables: 0,
+        totalTasks: b.stats?.total_tasks ?? 0,
+        doneTasks: b.stats?.done_tasks ?? 0,
+        overdueTasks: b.stats?.overdue_tasks ?? 0,
+      }]
 
-        map.set(mInfo.key, {
-          key: mInfo.key,
-          label: mInfo.label,
-          shortLabel: mInfo.shortLabel,
-          isCurrent,
-          isLastMonth,
-          isFuture,
-          isArchive,
-          contracts: [],
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          overdueTasks: 0,
-          totalValue: 0,
-          clientMap: new Map(),
-        })
-      }
-      const grp = map.get(mInfo.key)!
-      grp.contracts.push(b)
+      for (const mInfo of targetMonths) {
+        if (!map.has(mInfo.key)) {
+          const isCurrent = mInfo.key === currentMonthKey
+          const isLastMonth = mInfo.key === lastMonthKey
+          const isFuture = mInfo.key !== "unscheduled" && mInfo.key >= nextMonthKey
+          const isArchive = mInfo.key !== "unscheduled" && !isCurrent && !isLastMonth && !isFuture
 
-      const delivs = b.stats?.total_deliverables ?? (b.deliverables?.length ?? 0)
-      const tasks = b.stats?.total_tasks ?? 0
-      const doneT = b.stats?.done_tasks ?? 0
-      const odT = b.stats?.overdue_tasks ?? 0
-      const val = b.value || 0
+          map.set(mInfo.key, {
+            key: mInfo.key,
+            label: mInfo.label,
+            shortLabel: mInfo.shortLabel,
+            isCurrent,
+            isLastMonth,
+            isFuture,
+            isArchive,
+            contracts: [],
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+            totalValue: 0,
+            clientMap: new Map(),
+          })
+        }
+        const grp = map.get(mInfo.key)!
 
-      grp.totalDeliverables += delivs
-      grp.totalTasks += tasks
-      grp.doneTasks += doneT
-      grp.overdueTasks += odT
-      grp.totalValue += val
+        // Create month-scoped bundle representation for this monthly bucket
+        const scopedBundle: ProductionBundle = {
+          ...b,
+          viewing_month: mInfo.key,
+          viewing_month_label: mInfo.label,
+          stats: {
+            ...b.stats,
+            total_deliverables: mInfo.totalDeliverables,
+            done_deliverables: mInfo.doneDeliverables,
+            total_tasks: mInfo.totalTasks,
+            done_tasks: mInfo.doneTasks,
+            overdue_tasks: mInfo.overdueTasks,
+          }
+        }
 
-      const cName = b.client_name || "Unknown Client"
-      if (!grp.clientMap.has(cName)) {
-        grp.clientMap.set(cName, {
-          clientName: cName,
-          contracts: [],
-          monthlyContracts: [],
-          singleContracts: [],
-          totalDeliverables: 0,
-          totalTasks: 0,
-          doneTasks: 0,
-          overdueTasks: 0,
-          totalValue: 0,
-        })
-      }
-      const cGrp = grp.clientMap.get(cName)!
-      cGrp.contracts.push(b)
-      cGrp.totalDeliverables += delivs
-      cGrp.totalTasks += tasks
-      cGrp.doneTasks += doneT
-      cGrp.overdueTasks += odT
-      cGrp.totalValue += val
+        grp.contracts.push(scopedBundle)
 
-      const isSingle = !b.package_id && (b.service === "Single Services" || !b.package_name)
-      if (isSingle) {
-        cGrp.singleContracts.push(b)
-      } else {
-        cGrp.monthlyContracts.push(b)
+        const delivs = mInfo.totalDeliverables
+        const tasks = mInfo.totalTasks
+        const doneT = mInfo.doneTasks
+        const odT = mInfo.overdueTasks
+        const val = b.value || 0
+
+        grp.totalDeliverables += delivs
+        grp.totalTasks += tasks
+        grp.doneTasks += doneT
+        grp.overdueTasks += odT
+        grp.totalValue += val
+
+        const cName = b.client_name || "Unknown Client"
+        if (!grp.clientMap.has(cName)) {
+          grp.clientMap.set(cName, {
+            clientName: cName,
+            contracts: [],
+            monthlyContracts: [],
+            singleContracts: [],
+            totalDeliverables: 0,
+            totalTasks: 0,
+            doneTasks: 0,
+            overdueTasks: 0,
+            totalValue: 0,
+          })
+        }
+        const cGrp = grp.clientMap.get(cName)!
+        cGrp.contracts.push(scopedBundle)
+        cGrp.totalDeliverables += delivs
+        cGrp.totalTasks += tasks
+        cGrp.doneTasks += doneT
+        cGrp.overdueTasks += odT
+        cGrp.totalValue += val
+
+        const isSingle = !b.package_id && (b.service === "Single Services" || !b.package_name)
+        if (isSingle) {
+          cGrp.singleContracts.push(scopedBundle)
+        } else {
+          cGrp.monthlyContracts.push(scopedBundle)
+        }
       }
     }
 
     return Array.from(map.values())
       .sort((a, b) => {
-        if (a.key === "ongoing") return 1
-        if (b.key === "ongoing") return -1
+        if (a.key === "unscheduled" || a.key === "ongoing") return 1
+        if (b.key === "unscheduled" || b.key === "ongoing") return -1
         return b.key.localeCompare(a.key)
       })
       .map(grp => ({
@@ -282,7 +274,7 @@ export default function ContractsOverviewDashboard({
         totalValue: grp.totalValue,
         clients: Array.from(grp.clientMap.values()).sort((a, b) => a.clientName.localeCompare(b.clientName)),
       }))
-  }, [bundles, currentMonthKey, lastMonthKey, nextMonthKey])
+  }, [bundles, currentMonthKey, lastMonthKey, nextMonthKey, curYear, curMonth])
 
   // Extract distinct groups: Current, Last Month, Future, Archive
   const currentMonthGroup = useMemo(() => monthGroups.find(m => m.isCurrent) ?? null, [monthGroups])
@@ -966,8 +958,8 @@ export default function ContractsOverviewDashboard({
 
                                   return (
                                     <div
-                                      key={b.id}
-                                      onClick={() => onSelectContract(b.id)}
+                                      key={`${grp.key}_${b.id}`}
+                                      onClick={() => onSelectContract(b.id, grp.key)}
                                       className="p-2.5 rounded-lg bg-slate-50/50 hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-400 cursor-pointer transition-all flex items-center justify-between gap-3 group"
                                     >
                                       <div className="min-w-0 flex-1">

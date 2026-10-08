@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   productionApi,
+  classifyClientRequest,
   type InboxItem, type InboxStatus, type InboxSource
 } from "@/lib/production-api"
 import { appConfirm } from "@/lib/app-dialog"
@@ -27,6 +28,7 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string 
   approved:  { label: "Ready to Convert", badge: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500" },
   converted: { label: "Converted", badge: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
   rejected:  { label: "Rejected", badge: "bg-red-50 text-red-600 border-red-200", dot: "bg-red-400" },
+  notification: { label: "System Alert", badge: "bg-purple-50 text-purple-700 border-purple-200", dot: "bg-purple-500" },
 }
 
 const SOURCE_ICONS: Record<string, React.ElementType> = {
@@ -55,8 +57,9 @@ export default function InboxDetailSidePanel({
 
   if (!item) return null
 
+  const queue = classifyClientRequest(item)
   const SourceIcon = SOURCE_ICONS[item.source] ?? Users
-  const statusCfg = STATUS_CONFIG[item.status] ?? { label: item.status, badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" }
+  const statusCfg = STATUS_CONFIG[queue] ?? STATUS_CONFIG[item.status] ?? { label: item.status, badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" }
 
   const handleApprove = async () => {
     setActing(true)
@@ -106,9 +109,9 @@ export default function InboxDetailSidePanel({
       </div>
 
       {/* ── Action Bar for Approval/Conversion ── */}
-      {(item.status === "new" || item.status === "approved") && (
+      {(queue === "new" || queue === "approved" || queue === "rejected") && (
         <div className="px-5 py-3 bg-blue-50/40 border-b border-blue-100 flex items-center justify-between gap-2">
-          {item.status === "new" && (
+          {queue === "new" && (
             <>
               <Button
                 variant="outline"
@@ -130,7 +133,7 @@ export default function InboxDetailSidePanel({
             </>
           )}
 
-          {item.status === "approved" && (
+          {queue === "approved" && (
             <>
               <Button
                 variant="outline"
@@ -150,11 +153,25 @@ export default function InboxDetailSidePanel({
               </Button>
             </>
           )}
+
+          {queue === "rejected" && (
+            <>
+              <span className="text-xs text-red-600 font-medium">Request is currently rejected</span>
+              <Button
+                size="sm"
+                className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold"
+                onClick={handleApprove}
+                disabled={acting}
+              >
+                {acting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Re-approve
+              </Button>
+            </>
+          )}
         </div>
       )}
 
       {/* Converted Deliverable Notification */}
-      {item.status === "converted" && (
+      {queue === "converted" && (
         <div className="px-5 py-3 bg-emerald-50 border-b border-emerald-100 flex items-center gap-2 text-xs text-emerald-800 font-medium">
           <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
           <span>Successfully converted to Deliverable #{item.converted_deliverable_id}</span>

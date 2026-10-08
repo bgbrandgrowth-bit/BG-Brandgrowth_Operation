@@ -86,7 +86,7 @@ export default function MyWorkPage() {
   const [deliverables, setDeliverables] = useState<MyDeliverable[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = sessionStorage.getItem("cache_my_work_deliverables")
+        const cached = sessionStorage.getItem("cache_my_work_deliverables_v2")
         if (cached) return JSON.parse(cached)
       } catch { }
     }
@@ -138,7 +138,7 @@ export default function MyWorkPage() {
   const [selectedDeliverableId, setSelectedDeliverableId] = useState<number | null>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = sessionStorage.getItem("cache_my_work_deliverables")
+        const cached = sessionStorage.getItem("cache_my_work_deliverables_v2")
         if (cached) {
           const parsed = JSON.parse(cached) as MyDeliverable[]
           if (parsed.length > 0) return parsed[0].id
@@ -324,6 +324,8 @@ export default function MyWorkPage() {
     if (d.name.toLowerCase().includes(q)) return true
     if (d.contract_title.toLowerCase().includes(q)) return true
     if (d.client_name.toLowerCase().includes(q)) return true
+    const completedByName = (d as any).completed_by_name || (d as any).completedBy?.displayName || (d as any).completedBy?.name || ""
+    if (completedByName.toLowerCase().includes(q)) return true
     return ((d.tasks ?? []) as ProdTask[]).some(t => t.title.toLowerCase().includes(q))
   }, [])
 
@@ -1118,7 +1120,13 @@ export default function MyWorkPage() {
     return deliverables
       .map(d => {
         const mainAssigneeName =
-          String((d as any).assigned_to_name || (d as any).assignedTo?.name || "").trim()
+          String(
+            (d as any).assigned_to_name ||
+            (d as any).assignedTo?.name ||
+            (d as any).assigned_team ||
+            (d as any).assigned_to_user?.name ||
+            ""
+          ).trim()
 
         const s = normalizeDeliverableStatus(d.status) as string
         const rawStatus = String(d.status ?? "")
@@ -1137,6 +1145,17 @@ export default function MyWorkPage() {
           return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
         }
 
+        const rawCompletedByName = String(
+          (d as any).completed_by_name ||
+          (d as any).completedBy?.displayName ||
+          (d as any).completedBy?.name ||
+          (d as any).completed_by_user?.name ||
+          ""
+        ).trim()
+        const completedByName = isDone && rawCompletedByName && rawCompletedByName !== "—"
+          ? rawCompletedByName
+          : (isDone && mainAssigneeName && mainAssigneeName !== "—" ? mainAssigneeName : "—")
+
         return {
           ...d,
           isDone,
@@ -1144,16 +1163,16 @@ export default function MyWorkPage() {
           mainAssigneeName: mainAssigneeName || "—",
           requestDateFormatted: formatD(d.request_date ?? (d as any).created_at),
           dueDateFormatted: formatD(d.due_date),
-          completedDateFormatted: isDone ? (effCompletedDate ? formatD(effCompletedDate) : "Not recorded") : "—",
+          completedDateFormatted: isDone ? (effCompletedDate ? formatD(effCompletedDate) : "—") : "—",
+          completedByName,
         }
       })
       .filter(d => {
+        // Only show deliverables owned by this user's profile account
         if (d.assigned_to != null && Number(d.assigned_to) === currentUserId) return true
         if (d.requested_by_user_id != null && Number(d.requested_by_user_id) === currentUserId) return true
-        if (d.mainAssigneeName !== "—" && currentUserName) {
-          return d.mainAssigneeName.trim().toLowerCase() === currentUserName
-        }
-        return d.is_owner === true
+        if (d.mainAssigneeName !== "—" && currentUserName && d.mainAssigneeName.trim().toLowerCase() === currentUserName) return true
+        return false
       })
   }, [deliverables, user?.id, user?.name])
 
@@ -1176,6 +1195,18 @@ export default function MyWorkPage() {
 
   const filteredAchievementDeliverables = useMemo(() => {
     return achievementDeliverables.filter(d => {
+      if (search.trim()) {
+        const q = search.trim().toLowerCase()
+        const matchesQuery =
+          d.name.toLowerCase().includes(q) ||
+          (d.client_name ?? "").toLowerCase().includes(q) ||
+          (d.contract_title ?? "").toLowerCase().includes(q) ||
+          d.mainAssigneeName.toLowerCase().includes(q) ||
+          d.completedByName.toLowerCase().includes(q) ||
+          String(d.id).includes(q)
+        if (!matchesQuery) return false
+      }
+
       if (achieveStatusFilter !== "all") {
         if (achieveStatusFilter === "done" && !d.isDone) return false
         if (achieveStatusFilter === "active" && (d.isDone || (d as any).isCancelled)) return false
@@ -1219,7 +1250,7 @@ export default function MyWorkPage() {
       }
       return true
     })
-  }, [achievementDeliverables, achieveStatusFilter, achieveTypeFilter, achieveClientFilter, achieveDateStart, achieveDateEnd])
+  }, [achievementDeliverables, search, achieveStatusFilter, achieveTypeFilter, achieveClientFilter, achieveDateStart, achieveDateEnd])
 
   const handleExportAchievementDeliverables = useCallback(() => {
     if (filteredAchievementDeliverables.length === 0) return
@@ -1231,7 +1262,7 @@ export default function MyWorkPage() {
     }
 
     const headers = [
-      "ID",
+      "Deliverable ID",
       "Deliverable Name",
       "Client / Contract",
       "Type",
@@ -1239,11 +1270,12 @@ export default function MyWorkPage() {
       "Request Date",
       "Due Date",
       "Completed Date",
+      "Completed By",
       "Status",
     ]
 
     const rows = filteredAchievementDeliverables.map((d, idx) => [
-      idx + 1,
+      d.id,
       escapeCsv(d.name),
       escapeCsv(d.client_name ?? d.contract_title ?? "—"),
       escapeCsv(d.type ?? "—"),
@@ -1251,6 +1283,7 @@ export default function MyWorkPage() {
       escapeCsv(d.requestDateFormatted),
       escapeCsv(d.dueDateFormatted),
       escapeCsv(d.isDone ? d.completedDateFormatted : "—"),
+      escapeCsv(d.isDone ? d.completedByName : "—"),
       escapeCsv(d.isDone ? "Done" : d.status),
     ])
 
