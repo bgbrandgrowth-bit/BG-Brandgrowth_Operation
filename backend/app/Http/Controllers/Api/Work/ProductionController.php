@@ -1641,15 +1641,44 @@ class ProductionController extends Controller
     public function myDeliverables(Request $request)
     {
         ini_set('memory_limit', '512M');
-        $me     = Auth::id();
+        $me = Auth::id();
+        if (!$me) {
+            return response()->json(['data' => []]);
+        }
+
+        $userObj = Auth::user();
+        $isManager = $userObj && (
+            $userObj->hasRole('admin') ||
+            $userObj->hasRole('operation-director') ||
+            $userObj->hasRole('production_manager') ||
+            $userObj->can('work.contracts.manage')
+        );
+        $isAll = ($request->boolean('all') || $request->has('all') || $request->input('all') == '1') && $isManager;
 
         if ($request->boolean('simple') || $request->boolean('options_only')) {
-            $deliverables = ProdDeliverable::select('id', 'name', 'crm_contract_id', 'assigned_to', 'status', 'due_date')
+            $query = ProdDeliverable::select('id', 'name', 'crm_contract_id', 'assigned_to', 'status', 'due_date')
                 ->with(['contract:id,title,client_name'])
-                ->whereNull('deleted_at')
-                ->orderBy('created_at', 'desc')
-                ->limit(150)
-                ->get();
+                ->whereNull('deleted_at');
+
+            if (!$isAll) {
+                $userName = $userObj?->name;
+
+                $query->where(function ($q) use ($me, $userName) {
+                    $q->where('assigned_to', $me)
+                      ->orWhere('requested_by_user_id', $me);
+
+                    if ($userName) {
+                        $q->orWhere('assigned_team', $userName)
+                          ->orWhere('assigned_team', 'like', "%{$userName}%");
+                    }
+
+                    $q->orWhereHas('tasks', fn ($tq) => $tq->where('assignee_id', $me))
+                      ->orWhereHas('tasks', fn ($tq) => $tq->whereHas('assignees', fn ($uq) => $uq->where('users.id', $me)))
+                      ->orWhereHas('tasks.subtasks', fn ($sq) => $sq->where('assignee_id', $me));
+                });
+            }
+
+            $deliverables = $query->orderBy('created_at', 'desc')->limit(150)->get();
 
             return response()->json([
                 'data' => $deliverables->map(fn ($d) => [
@@ -1663,8 +1692,6 @@ class ProductionController extends Controller
                 ])
             ]);
         }
-
-        $isAll    = $request->boolean('all') || $request->has('all') || $request->input('all') == '1';
         $cacheKey = "my_deliverables_{$me}_" . ($isAll ? '1' : '0');
 
         $data = Cache::store('file')->remember($cacheKey, 60, function () use ($me, $isAll) {
@@ -1815,9 +1842,11 @@ class ProductionController extends Controller
                 $q->whereBetween('due_date', [now()->toDateString(), now()->addWeek()->toDateString()]);
             }
         }
-        // ?assigned_to_me=1  → only tasks assigned to the authenticated user
         if ($request->boolean('assigned_to_me')) {
             $me = Auth::id();
+            if (!$me) {
+                return response()->json(['data' => []]);
+            }
             $q->where(function ($q2) use ($me) {
                 $q2->where('prod_tasks.assignee_id', $me)
                    ->orWhereHas('assignees', fn ($a) => $a->where('users.id', $me))
