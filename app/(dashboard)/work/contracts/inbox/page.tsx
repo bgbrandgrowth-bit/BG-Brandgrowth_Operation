@@ -56,12 +56,25 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Video Production"      : "bg-red-100 text-red-700",
   "Social Media"          : "bg-blue-100 text-blue-700",
   "Digital Marketing"     : "bg-indigo-100 text-indigo-700",
+  "IT Support"            : "bg-teal-100 text-teal-700",
+  "Strategy and Planning" : "bg-cyan-100 text-cyan-700",
+  "Artworks logo"         : "bg-fuchsia-100 text-fuchsia-700",
+  "System Alert"          : "bg-purple-100 text-purple-700",
+  "Service Not Specified" : "bg-slate-100 text-slate-600 border border-slate-200",
   design : "bg-violet-100 text-violet-700",
   video  : "bg-red-100    text-red-700",
   post   : "bg-blue-100   text-blue-700",
   ads    : "bg-amber-100  text-amber-700",
   copy   : "bg-green-100  text-green-700",
   other  : "bg-gray-100   text-gray-600",
+}
+
+function getServiceBadgeColor(name?: string | null): string {
+  if (!name) return "bg-gray-100 text-gray-600";
+  if (CATEGORY_COLORS[name]) return CATEGORY_COLORS[name];
+  const match = Object.keys(CATEGORY_COLORS).find(k => k.toLowerCase() === name.toLowerCase());
+  if (match) return CATEGORY_COLORS[match];
+  return "bg-indigo-50 text-indigo-700 border border-indigo-100";
 }
 
 const SOURCE_ICONS: Record<string, React.ElementType> = {
@@ -404,10 +417,19 @@ function InboxRequestCard({
 
       {/* Bottom Metadata & Badges Bar */}
       <div className="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-gray-100 flex-wrap text-xs">
-        {/* Category badge */}
-        {(item.service_category || item.type) && (
-          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${CATEGORY_COLORS[item.service_category || item.type || "other"] ?? "bg-gray-100 text-gray-600"}`}>
-            {item.service_category || item.type}
+        {/* Service Name primary badge */}
+        <span
+          className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${getServiceBadgeColor(
+            item.service_name || (item.type === "notification" ? "System Alert" : "Service Not Specified")
+          )}`}
+        >
+          {item.service_name || (item.type === "notification" ? "System Alert" : "Service Not Specified")}
+        </span>
+
+        {/* Service Type secondary badge (if present) */}
+        {item.service_type && (
+          <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            {item.service_type}
           </span>
         )}
 
@@ -570,7 +592,7 @@ function InboxContent() {
 
     const catMap: Record<string, number> = {}
     for (const i of items) {
-      const cat = i.service_category || i.type || "Other"
+      const cat = i.service_name || i.service_category || (i.type === "notification" ? "System Alert" : "Service Not Specified")
       catMap[cat] = (catMap[cat] || 0) + 1
     }
     const categories = Object.entries(catMap).map(([category, count]) => ({ category, count }))
@@ -602,9 +624,9 @@ function InboxContent() {
       // Source filter
       if (activeSource && i.source !== activeSource) return false
 
-      // Category filter
+      // Category / Service filter
       if (activeCategory) {
-        const cat = (i.service_category || i.type || "").toLowerCase()
+        const cat = (i.service_name || i.service_category || i.type || "").toLowerCase()
         if (!cat.includes(activeCategory.toLowerCase())) return false
       }
 
@@ -621,6 +643,8 @@ function InboxContent() {
         const hit =
           String(i.id).includes(qNoHash) ||
           i.title.toLowerCase().includes(q) ||
+          (i.service_name?.toLowerCase().includes(q) ?? false) ||
+          (i.service_type?.toLowerCase().includes(q) ?? false) ||
           (i.client_name?.toLowerCase().includes(q) ?? false) ||
           (i.contract_title?.toLowerCase().includes(q) ?? false) ||
           (i.description?.toLowerCase().includes(q) ?? false) ||

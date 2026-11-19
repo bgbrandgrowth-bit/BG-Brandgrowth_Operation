@@ -14,7 +14,8 @@ export interface DailyTaskFilterParams {
 }
 
 export interface DailyTaskExportItem {
-  id: number;
+  id: number | string;
+  task_code?: string;
   user_id: number;
   user_name: string;
   department: string;

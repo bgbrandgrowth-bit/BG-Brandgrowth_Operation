@@ -281,7 +281,7 @@ export async function exportDailyTasksToExcel(options: ExportReportOptions): Pro
     row.getCell(9).value = t.completed_at || (t.is_completed ? 'Completed' : '—');
     row.getCell(10).value = t.created_at || '—';
     row.getCell(11).value = t.assigned_by_name || 'Self';
-    row.getCell(12).value = `#${t.id}`;
+    row.getCell(12).value = t.task_code || `#${t.id}`;
 
     // Row styles & formatting
     const isEven = index % 2 === 1;
@@ -415,7 +415,7 @@ export function exportDailyTasksToCSV(options: ExportReportOptions): string {
       t.completed_at || (t.is_completed ? 'Completed' : '—'),
       t.created_at || '—',
       t.assigned_by_name || 'Self',
-      `#${t.id}`,
+      t.task_code || `#${t.id}`,
     ].map(escapeCSV);
   });
 

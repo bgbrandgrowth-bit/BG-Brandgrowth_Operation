@@ -104,7 +104,7 @@ class InvoiceController extends Controller
                 SUM(total_amount) as revenue,
                 SUM(CASE WHEN status='paid' THEN total_amount ELSE 0 END) as collected")
             ->whereNull('deleted_at')
-            ->where('issue_date', '>=', now()->subMonths(6)->startOfMonth())
+            ->where('issue_date', '>=', now()->startOfMonth()->subMonthsNoOverflow(6))
             ->groupByRaw("DATE_FORMAT(issue_date,'%Y-%m')")
             ->orderBy('month')
             ->get();

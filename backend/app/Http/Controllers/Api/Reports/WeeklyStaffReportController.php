@@ -293,6 +293,8 @@ class WeeklyStaffReportController extends Controller
 
             return [
                 'id'                => $t->id,
+                'task_code'         => 'TASK-D' . str_pad((string) $t->id, 5, '0', STR_PAD_LEFT),
+                'formatted_id'      => 'TASK-D' . str_pad((string) $t->id, 5, '0', STR_PAD_LEFT),
                 'title'             => $t->title,
                 'status'            => $t->status,
                 'priority'          => $t->priority ?? 'medium',
@@ -320,9 +322,13 @@ class WeeklyStaffReportController extends Controller
 
             $deliverableTitle = $pt->deliverable ? '#' . $pt->deliverable->id . ' - ' . $pt->deliverable->name : null;
             $clientCompany = $pt->deliverable?->contract?->client_name ?? null;
+            $taskCode = $pt->task_code ?: ('TASK-' . str_pad((string) $pt->id, 6, '0', STR_PAD_LEFT));
 
             return [
                 'id'                => 'pt-' . $pt->id,
+                'raw_id'            => $pt->id,
+                'task_code'         => $taskCode,
+                'formatted_id'      => $taskCode,
                 'title'             => $pt->title,
                 'status'            => $pt->status,
                 'priority'          => $pt->priority ?? 'medium',
@@ -630,20 +636,27 @@ class WeeklyStaffReportController extends Controller
                     $completedByName = $d->completedBy?->name ?? $d->assignedTo?->name ?? $targetUserName;
                 }
 
+                $isCompletedLate = $isCompleted && $d->due_date && $completedAt && Carbon::parse($completedAt)->gt(Carbon::parse($d->due_date)->endOfDay());
+                $overdueDays = $d->due_date ? (int) max(0, Carbon::parse($d->due_date)->startOfDay()->diffInDays(Carbon::parse($completedAt ?? now())->startOfDay())) : 0;
+
                 return [
-                    'id'               => $d->id,
-                    'name'             => $d->name,
-                    'type'             => $d->type,
-                    'role'             => $role,
-                    'status'           => $statusDisplay,
-                    'due_date'         => $d->due_date ? Carbon::parse($d->due_date)->toDateString() : null,
-                    'completed_at'     => $completedAt ? Carbon::parse($completedAt)->toDateTimeString() : null,
-                    'completed_by_name'=> $completedByName,
-                    'owner_name'       => $d->assignedTo?->name ?? $targetUserName,
-                    'contract_title'   => $d->contract?->title,
-                    'client_name'      => $d->contract?->client_name,
-                    'assigned_to_name' => $d->assignedTo?->name,
-                    'result_outcome'   => null,
+                    'id'                => $d->id,
+                    'name'              => $d->name,
+                    'type'              => $d->type,
+                    'role'              => $role,
+                    'status'            => $statusDisplay,
+                    'due_date'          => $d->due_date ? Carbon::parse($d->due_date)->toDateString() : null,
+                    'original_due_date' => $d->original_due_date ? Carbon::parse($d->original_due_date)->toDateString() : ($d->due_date ? Carbon::parse($d->due_date)->toDateString() : null),
+                    'completed_at'      => $completedAt ? Carbon::parse($completedAt)->toDateTimeString() : null,
+                    'completed_by_name' => $completedByName,
+                    'owner_name'        => $d->assignedTo?->name ?? $targetUserName,
+                    'contract_title'    => $d->contract?->title,
+                    'client_name'       => $d->contract?->client_name,
+                    'assigned_to_name'  => $d->assignedTo?->name,
+                    'result_outcome'    => null,
+                    'overdue_reason'    => $d->overdue_reason,
+                    'is_completed_late' => $isCompletedLate,
+                    'overdue_days'      => $overdueDays,
                 ];
             })->values()
         ]);

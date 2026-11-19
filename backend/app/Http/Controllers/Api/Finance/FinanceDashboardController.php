@@ -75,8 +75,9 @@ class FinanceDashboardController extends Controller
 
             // ── Income vs Expense by month (last 6 months) ───────────────
             $trend = [];
+            $baseMonth = Carbon::create($year, $month, 1)->startOfMonth();
             for ($i = 5; $i >= 0; $i--) {
-                $d  = now()->subMonths($i);
+                $d  = $baseMonth->copy()->subMonthsNoOverflow($i);
                 $ms = $d->copy()->startOfMonth();
                 $me = $d->copy()->endOfMonth();
                 $trend[] = [

@@ -27,6 +27,7 @@ import { getPageCache, PAGE_KEYS } from "@/lib/page-cache"
 import { appConfirm, appAlert } from "@/lib/app-dialog"
 import { useAuth } from "@/contexts/auth-context"
 import TaskDetailSidePanel from "./TaskDetailSidePanel"
+import { TaskIdBadge } from "./TaskIdBadge"
 import type { TaskBoardSidebarStats } from "./TaskBoardFunctionSidebar"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -296,9 +297,12 @@ function KanbanCard({
       }`}
     >
       <div className="flex items-start justify-between gap-1 mb-2">
-        <p className={`text-sm font-semibold leading-tight break-words ${isSelected ? "text-blue-900" : "text-slate-800"}`}>
-          {task.title}
-        </p>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+          <p className={`text-sm font-semibold leading-tight break-words truncate ${isSelected ? "text-blue-900" : "text-slate-800"}`}>
+            {task.title}
+          </p>
+        </div>
         <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" onClick={e => e.stopPropagation()}>
           <button
             className="p-1 text-slate-400 hover:text-blue-600 rounded"
@@ -1328,7 +1332,7 @@ export default function TaskBoardPanel({
                         {/* Task Title */}
                         <td className="px-4 py-3 min-w-[180px]">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono font-bold text-gray-400">#{task.id}</span>
+                            <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
                             <span className={`text-xs font-semibold ${task.status === "done" ? "line-through text-gray-400" : "text-gray-800"}`}>
                               {task.title}
                             </span>

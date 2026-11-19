@@ -41,6 +41,7 @@ import {
   getDeliverableStatusUi,
   saveDeliverablesCache,
   parseFormFieldsFromNotes,
+  formatTaskId,
 } from "@/components/work/my-work/utils"
 import { MyWorkHeader } from "@/components/work/my-work/MyWorkHeader"
 import { InboxTab } from "@/components/work/my-work/InboxTab"
@@ -86,7 +87,7 @@ export default function MyWorkPage() {
   const [deliverables, setDeliverables] = useState<MyDeliverable[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = sessionStorage.getItem("cache_my_work_deliverables_v2")
+        const cached = sessionStorage.getItem("cache_my_work_deliverables_v4")
         if (cached) return JSON.parse(cached)
       } catch { }
     }
@@ -138,7 +139,7 @@ export default function MyWorkPage() {
   const [selectedDeliverableId, setSelectedDeliverableId] = useState<number | null>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = sessionStorage.getItem("cache_my_work_deliverables_v2")
+        const cached = sessionStorage.getItem("cache_my_work_deliverables_v4")
         if (cached) {
           const parsed = JSON.parse(cached) as MyDeliverable[]
           if (parsed.length > 0) return parsed[0].id
@@ -326,7 +327,17 @@ export default function MyWorkPage() {
     if (d.client_name.toLowerCase().includes(q)) return true
     const completedByName = (d as any).completed_by_name || (d as any).completedBy?.displayName || (d as any).completedBy?.name || ""
     if (completedByName.toLowerCase().includes(q)) return true
-    return ((d.tasks ?? []) as ProdTask[]).some(t => t.title.toLowerCase().includes(q))
+    const rawNum = q.replace(/^task-?/i, "").replace(/^#/, "")
+    return ((d.tasks ?? []) as ProdTask[]).some(t => {
+      const code = (t.task_code || formatTaskId(t.id)).toLowerCase()
+      const rawId = String(t.id)
+      return (
+        t.title.toLowerCase().includes(q) ||
+        code.includes(q) ||
+        rawId === q ||
+        (rawNum !== "" && (rawId === rawNum || code.includes(rawNum)))
+      )
+    })
   }, [])
 
   const deliverableMatchesStatus = useCallback((d: MyDeliverable, mode: FilterMode) => {
@@ -550,6 +561,8 @@ export default function MyWorkPage() {
   }
 
   const handleToggleSubtask = useCallback(async (taskId: number, subtaskId: number, currentCompleted: boolean) => {
+    // Prevent duplicate in-flight requests for the same checklist item
+    if (savingSubtasks[subtaskId]) return
     const task = allTasks.find(t => t.id === taskId)
     if (!task) return
     const subtask = (task.subtasks ?? []).find((s: any) => s.id === subtaskId)
@@ -566,6 +579,8 @@ export default function MyWorkPage() {
     }
 
     const nextCompleted = !currentCompleted
+
+    setSavingSubtasks(prev => ({ ...prev, [subtaskId]: true }))
 
     // Instant optimistic update on the targeted deliverable only
     setDeliverables(prev => {
@@ -621,8 +636,14 @@ export default function MyWorkPage() {
         return next
       })
       setErrorMessage("Could not update checklist item.")
+    } finally {
+      setSavingSubtasks(prev => {
+        const next = { ...prev }
+        delete next[subtaskId]
+        return next
+      })
     }
-  }, [])
+  }, [allTasks, user, canManageTask, savingSubtasks])
 
   const handleAddTask = async (deliverableId: number, title: string, dueDate?: string, assigneeId?: string) => {
     if (!title.trim()) return
@@ -643,10 +664,15 @@ export default function MyWorkPage() {
 
       const res = await productionApi.createTask(deliverableId, payload)
       const created = (res as any)?.data ?? res as ProdTask
+      const isMine = payload.assignee_id ? Number(payload.assignee_id) === Number(user?.id) : false
+      const createdWithMine: ProdTask = {
+        ...created,
+        is_mine: typeof created.is_mine === "boolean" ? created.is_mine : isMine,
+      }
       setDeliverables(prev => {
         const next = prev.map(d => {
           if (d.id !== deliverableId) return d
-          const tasks = [...((d.tasks ?? []) as ProdTask[]), created]
+          const tasks = [...((d.tasks ?? []) as ProdTask[]), createdWithMine]
           return { ...d, tasks }
         })
         saveDeliverablesCache(next)
@@ -657,6 +683,7 @@ export default function MyWorkPage() {
       setNewTaskDueDate("")
       setNewTaskAssigneeId("")
       setSelectedTaskId(created.id)
+      void load(true)
     } catch {
       setErrorMessage("Could not create task.")
     }
@@ -829,15 +856,27 @@ export default function MyWorkPage() {
   const handleReassignTask = async (task: ProdTask, assigneeValue: string) => {
     const nextAssigneeId = assigneeValue === "unassigned" ? null : Number(assigneeValue)
     const nextAssignee = staffUsers.find(u => u.id === nextAssigneeId)
+    const assigneeChanging = nextAssigneeId !== task.assignee_id
 
+    // Optimistic update: when reassigning to someone new, reset acceptance state
+    // so the task appears in the new assignee's inbox immediately.
     updateTaskLocal(task.id, {
       assignee_id: nextAssigneeId,
       assignee_name: nextAssignee ? nextAssignee.name : null,
       is_mine: nextAssigneeId ? Number(nextAssigneeId) === Number(user?.id) : false,
+      ...(assigneeChanging && {
+        accepted_at: null,
+        start_date: null,
+        status: task.status !== "done" && task.status !== "completed" && task.status !== "cancelled"
+          ? "pending"
+          : task.status,
+      }),
     })
 
     try {
       await productionApi.updateTask(task.id, { assignee_id: nextAssigneeId })
+      // Full refresh to get authoritative is_mine from server for all users
+      void load(true)
     } catch {
       setErrorMessage("Could not reassign task.")
       void load()
@@ -967,15 +1006,31 @@ export default function MyWorkPage() {
   }, [taskWorkspaceItems])
 
   const filteredTaskWorkspaceItems = useMemo(() => {
-    const live = taskWorkspaceItems.filter(
+    let live = taskWorkspaceItems.filter(
       t => normalizeTaskStatus(t.status) !== "cancelled" && normalizeDeliverableStatus((t as any).deliverableStatus) !== "cancelled"
     )
+    const q = search.trim().toLowerCase()
+    if (q) {
+      const rawNum = q.replace(/^task-?/i, "").replace(/^#/, "")
+      live = live.filter(t => {
+        const code = (t.task_code || formatTaskId(t.id)).toLowerCase()
+        const rawId = String(t.id)
+        return (
+          t.title.toLowerCase().includes(q) ||
+          code.includes(q) ||
+          rawId === q ||
+          (rawNum !== "" && (rawId === rawNum || code.includes(rawNum))) ||
+          t.deliverableName.toLowerCase().includes(q) ||
+          t.clientName.toLowerCase().includes(q)
+        )
+      })
+    }
     if (taskWorkspaceFilter === "all") return live
     if (taskWorkspaceFilter === "active") return live.filter(t => normalizeTaskStatus(t.status) !== "completed")
     if (taskWorkspaceFilter === "overdue") return live.filter(t => isOverdue(t.due_date, t.status))
     if (taskWorkspaceFilter === "done") return live.filter(t => normalizeTaskStatus(t.status) === "completed")
     return live
-  }, [taskWorkspaceItems, taskWorkspaceFilter])
+  }, [taskWorkspaceItems, taskWorkspaceFilter, search])
 
   const filteredOverdueTaskCount = useMemo(
     () => filteredDeliverables.reduce(
@@ -999,25 +1054,13 @@ export default function MyWorkPage() {
       )
   ), [deliverables])
 
-  const inboxDeliverableGroups = useMemo(() =>
-    deliverables
-      .filter(d => d.is_owner === true && normalizeDeliverableStatus(d.status) !== "cancelled")
-      .map(d => ({
-        deliverable: d,
-        tasks: ((d.tasks ?? []) as ProdTask[]).filter(
-          t => !t.accepted_at && normalizeTaskStatus(t.status) === "pending"
-        ),
-      }))
-      .filter(g => g.tasks.length > 0),
-    [deliverables]
-  )
-
-  const inboxDirectTaskGroups = useMemo(() => {
+  // ── Task Inbox: tasks assigned to ME that are pending and not yet accepted ──────────────
+  // Business rule: Inbox = tasks where current user is the recipient,
+  // status is 'pending', and accepted_at is null.
+  // Deliverable ownership (is_owner) is irrelevant to the inbox — owners monitor, not act.
+  const inboxGroups = useMemo(() => {
     const grouped = new Map<number, {
-      deliverableId: number
-      deliverableName: string
-      contractTitle?: string | null
-      clientName?: string | null
+      deliverable: MyDeliverable
       tasks: Array<ProdTask & {
         deliverableId: number
         deliverableName: string
@@ -1026,11 +1069,31 @@ export default function MyWorkPage() {
       }>
     }>()
 
-    const rows = deliverables
-      .filter(d => !d.is_owner && normalizeDeliverableStatus(d.status) !== "cancelled")
-      .flatMap(d =>
-        ((d.tasks ?? []) as ProdTask[])
-          .filter(t => !t.accepted_at && normalizeTaskStatus(t.status) === "pending" && t.is_mine === true)
+    const currentUserId = user?.id ? Number(user.id) : null
+
+    deliverables
+      .filter(d => normalizeDeliverableStatus(d.status) !== "cancelled")
+      .forEach(d => {
+        const inboxTasks = ((d.tasks ?? []) as ProdTask[])
+          .filter(t => {
+            if (t.accepted_at || normalizeTaskStatus(t.status) !== "pending") return false
+            if (!currentUserId) return false
+
+            // Explicitly assigned to someone else
+            if (t.assignee_id && Number(t.assignee_id) !== currentUserId) {
+              const inAssignees = t.assignees && t.assignees.some((a: any) => Number(a.id) === currentUserId)
+              if (!inAssignees) return false
+            }
+
+            // Must be assigned to current user
+            const isAssignedToMe = Boolean(
+              (t.assignee_id && Number(t.assignee_id) === currentUserId) ||
+              (t.assignees && t.assignees.some((a: any) => Number(a.id) === currentUserId)) ||
+              (t.is_mine === true && (!t.assignee_id || Number(t.assignee_id) === currentUserId))
+            )
+
+            return isAssignedToMe
+          })
           .map(t => ({
             ...t,
             deliverableId: d.id,
@@ -1038,43 +1101,57 @@ export default function MyWorkPage() {
             contractTitle: d.contract_title,
             clientName: d.client_name,
           }))
-      )
 
-    for (const row of rows) {
-      const key = row.deliverableId
-      if (!grouped.has(key)) {
-        grouped.set(key, {
-          deliverableId: row.deliverableId,
-          deliverableName: row.deliverableName,
-          contractTitle: row.contractTitle,
-          clientName: row.clientName,
-          tasks: [],
-        })
-      }
-      grouped.get(key)!.tasks.push(row)
-    }
+        if (inboxTasks.length === 0) return
+
+        const key = d.id
+        if (!grouped.has(key)) {
+          grouped.set(key, { deliverable: d, tasks: [] })
+        }
+        grouped.get(key)!.tasks.push(...inboxTasks)
+      })
 
     return Array.from(grouped.values()).filter(g => g.tasks.length > 0)
-  }, [deliverables])
+  }, [deliverables, user])
 
-  const inboxItems = useMemo(() => [
-    ...inboxDeliverableGroups.flatMap(g => g.tasks.map(t => ({
-      ...t,
-      deliverableId: g.deliverable.id,
-      deliverableName: g.deliverable.name,
-      contractTitle: g.deliverable.contract_title,
-      clientName: g.deliverable.client_name,
-    }))),
-    ...inboxDirectTaskGroups.flatMap(g => g.tasks),
-  ], [inboxDeliverableGroups, inboxDirectTaskGroups])
+  // Keep legacy prop names so InboxTab renders without changes.
+  // All inbox items are now unified under inboxDeliverableGroups.
+  // inboxDirectTaskGroups is kept for prop compatibility but is always empty.
+  const inboxDeliverableGroups = inboxGroups
+  const inboxDirectTaskGroups: import("@/components/work/my-work/InboxTab").InboxDirectTaskGroup[] = []
+
+  const inboxItems = useMemo(() =>
+    inboxGroups.flatMap(g =>
+      g.tasks.map(t => ({
+        ...t,
+        deliverableId: g.deliverable.id,
+        deliverableName: g.deliverable.name,
+        contractTitle: g.deliverable.contract_title,
+        clientName: g.deliverable.client_name,
+      }))
+    ),
+    [inboxGroups]
+  )
 
   const planItems = useMemo(() => {
-    const accepted = allEnrichedTasks.filter(t =>
-      t.accepted_at &&
-      t.is_mine === true &&
-      normalizeTaskStatus(t.status) !== "completed" &&
-      normalizeTaskStatus(t.status) !== "cancelled"
-    )
+    const currentUserId = user?.id ? Number(user.id) : null
+    const accepted = allEnrichedTasks.filter(t => {
+      if (!t.accepted_at) return false
+      const status = normalizeTaskStatus(t.status)
+      if (status === "completed" || status === "cancelled") return false
+      if (!currentUserId) return false
+
+      if (t.assignee_id && Number(t.assignee_id) !== currentUserId) {
+        const inAssignees = t.assignees && t.assignees.some((a: any) => Number(a.id) === currentUserId)
+        if (!inAssignees) return false
+      }
+
+      return Boolean(
+        (t.assignee_id && Number(t.assignee_id) === currentUserId) ||
+        (t.assignees && t.assignees.some((a: any) => Number(a.id) === currentUserId)) ||
+        (t.is_mine === true && (!t.assignee_id || Number(t.assignee_id) === currentUserId))
+      )
+    })
     return [...accepted].sort((a, b) => {
       const dateA = a.start_date ? new Date(a.start_date).getTime() : Infinity
       const dateB = b.start_date ? new Date(b.start_date).getTime() : Infinity
@@ -1082,7 +1159,7 @@ export default function MyWorkPage() {
       const pOrder = ["urgent", "high", "medium", "low"]
       return pOrder.indexOf(a.priority) - pOrder.indexOf(b.priority)
     })
-  }, [allEnrichedTasks])
+  }, [allEnrichedTasks, user])
 
   const planGroups = useMemo(() => {
     const groups = new Map<string, typeof planItems>()
@@ -1156,10 +1233,19 @@ export default function MyWorkPage() {
           ? rawCompletedByName
           : (isDone && mainAssigneeName && mainAssigneeName !== "—" ? mainAssigneeName : "—")
 
+        const isCompletedLate = isDone && Boolean(
+          (d as any).is_completed_late ||
+          (d as any).overdue_reason ||
+          (d.due_date && effCompletedDate && parseLocalDate(d.due_date) && effCompletedDate.getTime() > parseLocalDate(d.due_date)!.getTime() + 86400000 - 1)
+        )
+
         return {
           ...d,
           isDone,
           isCancelled,
+          isCompletedLate,
+          overdueReason: (d as any).overdue_reason || null,
+          originalDueDateFormatted: formatD((d as any).original_due_date || d.due_date),
           mainAssigneeName: mainAssigneeName || "—",
           requestDateFormatted: formatD(d.request_date ?? (d as any).created_at),
           dueDateFormatted: formatD(d.due_date),
@@ -1272,6 +1358,8 @@ export default function MyWorkPage() {
       "Completed Date",
       "Completed By",
       "Status",
+      "Completed Late",
+      "Overdue Reason",
     ]
 
     const rows = filteredAchievementDeliverables.map((d, idx) => [
@@ -1285,6 +1373,8 @@ export default function MyWorkPage() {
       escapeCsv(d.isDone ? d.completedDateFormatted : "—"),
       escapeCsv(d.isDone ? d.completedByName : "—"),
       escapeCsv(d.isDone ? "Done" : d.status),
+      escapeCsv((d as any).isCompletedLate ? "Yes" : "No"),
+      escapeCsv((d as any).overdueReason ?? "—"),
     ])
 
     const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n")
@@ -1301,15 +1391,22 @@ export default function MyWorkPage() {
     if (!acceptStartDate) return
     setAcceptLoading(true)
     try {
-      await productionApi.acceptTask(taskId, acceptStartDate)
+      const result = await productionApi.acceptTask(taskId, acceptStartDate)
+      const updatedTask = (result as any)?.data
+      // Optimistic update: mark as accepted and move to in_progress
       updateTaskLocal(taskId, {
-        accepted_at: new Date().toISOString(),
-        start_date: acceptStartDate,
+        accepted_at: updatedTask?.accepted_at ?? new Date().toISOString(),
+        start_date: updatedTask?.start_date ?? acceptStartDate,
+        status: updatedTask?.status ?? "in_progress",
+        is_mine: true,
       })
       setAcceptingTaskId(null)
       setAcceptStartDate("")
-    } catch {
-      setErrorMessage("Could not accept task. Please try again.")
+      // Background refresh to sync all counters and related states
+      void load(true)
+    } catch (err: any) {
+      const msg = err?.message || err?.error || "Could not accept task. Please try again."
+      setErrorMessage(typeof msg === "string" ? msg : "Could not accept task. Please try again.")
     } finally {
       setAcceptLoading(false)
     }
@@ -1327,7 +1424,9 @@ export default function MyWorkPage() {
         const next = prev.map(d => {
           if (d.id !== deliverableId) return d
           const tasks = ((d.tasks ?? []) as ProdTask[]).map(t =>
-            taskIds.includes(t.id) ? { ...t, accepted_at: now, start_date: startDate } : t
+            taskIds.includes(t.id)
+              ? { ...t, accepted_at: now, start_date: startDate, status: "in_progress" as TaskStatus, is_mine: true }
+              : t
           )
           return { ...d, tasks }
         })
@@ -1336,6 +1435,8 @@ export default function MyWorkPage() {
       })
       setAcceptingDeliverableId(null)
       setAcceptDeliverableStartDate("")
+      // Background refresh to sync all counters
+      void load(true)
     } catch {
       setErrorMessage("Could not accept all tasks. Please try again.")
     } finally {
@@ -1359,13 +1460,14 @@ export default function MyWorkPage() {
 
       await productionApi.rejectTask(rejectingTaskId, reasonFormatted)
 
-      setDeliverables(prev => {
-        const next = prev.map(d => ({
-          ...d,
-          tasks: ((d.tasks ?? []) as ProdTask[]).filter(t => t.id !== rejectingTaskId),
-        }))
-        saveDeliverablesCache(next)
-        return next
+      // After rejection the task is routed back to the deliverable owner, not deleted.
+      // Update locally: remove is_mine so it leaves THIS user's inbox and plan.
+      // A background refresh will get the authoritative server state.
+      updateTaskLocal(rejectingTaskId, {
+        is_mine: false,
+        accepted_at: null,
+        start_date: null,
+        status: "pending",
       })
 
       setRejectingTaskId(null)
@@ -1373,6 +1475,8 @@ export default function MyWorkPage() {
       if (selectedTaskId === rejectingTaskId) {
         setSelectedTaskId(null)
       }
+      // Full background refresh so the rejector's inbox clears and the owner gets notified
+      void load(true)
     } catch {
       setErrorMessage("Failed to reject task. Please try again.")
     } finally {

@@ -214,7 +214,22 @@ export const AchievementsTab = React.memo(function AchievementsTab({
                   >
                     <td className="px-4 py-3 text-center font-mono text-slate-400">{idx + 1}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">
-                      #{d.id} - {d.name}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>#{d.id} - {d.name}</span>
+                        {(d as any).isCompletedLate && (
+                          <span
+                            className="bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-bold px-1.5 py-0.2 rounded-full cursor-help"
+                            title={(d as any).overdueReason ? `Completed Late: ${(d as any).overdueReason}` : "Completed after original deadline"}
+                          >
+                            Late
+                          </span>
+                        )}
+                      </div>
+                      {(d as any).overdueReason && (
+                        <p className="text-[10px] text-amber-700 italic font-normal mt-0.5 line-clamp-1" title={(d as any).overdueReason}>
+                          Reason: {(d as any).overdueReason}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">
                       {d.client_name ?? d.contract_title ?? "—"}

@@ -13,6 +13,8 @@ import {
   getOverdueDays,
   isDueToday,
   isDueSoon,
+  TaskIdBadge,
+  DeliverableIdBadge,
 } from "./utils"
 
 export interface TasksWorkspaceProps {
@@ -95,18 +97,24 @@ export const TasksWorkspace = React.memo(function TasksWorkspace({
             return (
               <div key={`task-workspace-${task.id}`} className="py-2.5 px-1.5">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask(task.deliverableId, task.id)}
-                      className={cn(
-                        "text-sm font-semibold truncate cursor-pointer text-left block",
-                        readOnlyTask ? "text-red-700 hover:text-red-800" : "text-slate-900 hover:text-blue-700"
-                      )}
-                    >
-                      {task.title}
-                    </button>
-                    <p className="text-[11px] text-slate-500 truncate">{task.deliverableName} • {task.clientName}</p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 mb-1 min-w-0">
+                      <TaskIdBadge id={task.id} taskCode={task.task_code} />
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask(task.deliverableId, task.id)}
+                        className={cn(
+                          "text-sm font-semibold truncate cursor-pointer text-left block flex-1",
+                          readOnlyTask ? "text-red-700 hover:text-red-800" : "text-slate-900 hover:text-blue-700"
+                        )}
+                      >
+                        {task.title}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <span className="font-mono font-bold text-slate-500 mr-1">#{task.deliverableId} -</span>
+                      <span>{task.deliverableName} • {task.clientName}</span>
+                    </p>
                     <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                       <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full border font-semibold", STATUS_BADGE[taskStatus] ?? STATUS_BADGE.pending)}>
                         {formatStatusLabel(taskStatus)}
@@ -160,7 +168,10 @@ export const TasksWorkspace = React.memo(function TasksWorkspace({
           <div className="flex-1 flex items-center justify-center text-sm text-gray-400">Select a task to see details</div>
         ) : (
           <div className="space-y-2 text-sm">
-            <p className="text-sm font-bold text-gray-900">Task Quick Detail</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold text-gray-900">Task Quick Detail</p>
+              <TaskIdBadge id={selectedTask.id} taskCode={selectedTask.task_code} size="xs" />
+            </div>
             <p className={cn("text-xs font-medium", normalizeTaskStatus(selectedTask.status) === "completed" ? "text-gray-400 line-through" : "text-gray-800")}>{selectedTask.title}</p>
             <div className="grid grid-cols-1 gap-1.5 text-[11px] text-gray-500">
               <div className="flex items-center gap-1.5"><Target className="w-3.5 h-3.5" /> Priority: <span className="font-semibold">{selectedTask.priority}</span></div>

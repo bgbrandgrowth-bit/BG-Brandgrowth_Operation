@@ -11,9 +11,11 @@ import { Loader2, Search, ChevronDown, Check } from "lucide-react"
 import { workApi } from "@/lib/work-api"
 import { appAlert } from "@/lib/app-dialog"
 import { productionApi, type ProdTask, type ProdDeliverable } from "@/lib/production-api"
+import { TaskIdBadge } from "@/components/work/TaskIdBadge"
 
 interface Task {
   id?: number
+  task_code?: string | null
   title: string
   description?: string
   project?: string
@@ -332,7 +334,16 @@ export function TaskFormModal({ open, onClose, task, onSuccess, onCreateStart, o
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2">
-          <DialogTitle>{task?.id ? 'Edit Task' : 'Create New Task'}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            {task?.id ? (
+              <>
+                <TaskIdBadge id={task.id} taskCode={task.task_code} size="sm" />
+                <span>Edit Task</span>
+              </>
+            ) : (
+              <span>Create New Task</span>
+            )}
+          </DialogTitle>
           <DialogDescription>
             {task?.id ? 'Update the task details below' : 'Add a new task to your day'}
           </DialogDescription>

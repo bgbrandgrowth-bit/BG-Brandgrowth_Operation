@@ -273,8 +273,9 @@ class OperationsReportController extends Controller
 
         // 15. Monthly Operations Summary (Level 1 report)
         $monthlyOperations = [];
+        $baseOps = Carbon::now()->startOfMonth();
         for ($m = 0; $m < 6; $m++) {
-            $monthDate = Carbon::now()->subMonths($m);
+            $monthDate = $baseOps->copy()->subMonthsNoOverflow($m);
             $mStart = $monthDate->copy()->startOfMonth()->toDateString();
             $mEnd = $monthDate->copy()->endOfMonth()->toDateString();
 

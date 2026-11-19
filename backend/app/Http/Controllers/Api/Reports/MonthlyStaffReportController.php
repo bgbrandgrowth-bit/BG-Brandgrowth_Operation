@@ -340,7 +340,7 @@ class MonthlyStaffReportController extends Controller
                 'deliverable.contract:id,title',
                 'subtasks:id,prod_task_id,title,completed',
             ])
-            ->select(['id', 'title', 'status', 'priority', 'due_date', 'completed_at', 'updated_at',
+            ->select(['id', 'task_code', 'title', 'status', 'priority', 'due_date', 'completed_at', 'updated_at',
                       'estimated_minutes', 'prod_deliverable_id', 'crm_contract_id'])
             ->get();
 
@@ -389,8 +389,11 @@ class MonthlyStaffReportController extends Controller
                         Carbon::parse($t->due_date)->endOfDay()->addDay()
                     );
                 }
+                $taskCode = $t->task_code ?: ('TASK-' . str_pad((string) $t->id, 6, '0', STR_PAD_LEFT));
                 return [
                     'id'             => $t->id,
+                    'task_code'      => $taskCode,
+                    'formatted_id'   => $taskCode,
                     'title'          => $t->title,
                     'status'         => $t->status,
                     'priority'       => $t->priority,
@@ -443,7 +446,7 @@ class MonthlyStaffReportController extends Controller
             'contract:id,title',
             'subtasks:id,prod_task_id,title,completed'
         ])
-        ->select(['id', 'title', 'status', 'priority', 'due_date', 'completed_at', 'updated_at',
+        ->select(['id', 'task_code', 'title', 'status', 'priority', 'due_date', 'completed_at', 'updated_at',
                   'estimated_minutes', 'prod_deliverable_id', 'crm_contract_id', 'type'])
         ->orderByRaw("FIELD(status, 'done', 'completed', 'in_progress', 'todo', 'cancelled')")
         ->orderBy('due_date')
@@ -469,8 +472,11 @@ class MonthlyStaffReportController extends Controller
                     );
                 }
             }
+            $taskCode = $task->task_code ?: ('TASK-' . str_pad((string) $task->id, 6, '0', STR_PAD_LEFT));
             return [
                 'id'               => $task->id,
+                'task_code'        => $taskCode,
+                'formatted_id'     => $taskCode,
                 'title'            => $task->title,
                 'status'           => $task->status,
                 'type'             => $task->type,

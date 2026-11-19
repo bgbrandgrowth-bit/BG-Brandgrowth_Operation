@@ -16,6 +16,8 @@ export interface ProdGroupSubtask {
 
 export interface ProdGroupTask {
   id: number;
+  task_code?: string | null;
+  formatted_id?: string | null;
   title: string;
   type: DeliverableType | null;
   status: TaskStatus;

@@ -19,6 +19,9 @@ import {
 } from "@/lib/production-api"
 import { serviceCategoriesApi, serviceRequestFieldsApi, type ServiceCategory } from "@/lib/admin-api"
 import { appConfirm } from "@/lib/app-dialog"
+import { CompleteOverdueDeliverableModal } from "@/components/work/CompleteOverdueDeliverableModal"
+import { TaskIdBadge } from "@/components/work/TaskIdBadge"
+import { DeliverableIdBadge } from "@/components/work/DeliverableIdBadge"
 
 export interface FlatDeliverableItem extends ProdDeliverable {
   client_name: string
@@ -134,17 +137,57 @@ export default function DeliverableDetailSidePanel({
   const taskPct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0
   const parsedSpecs = item.notes ? parseNotes(item.notes) : []
 
+  const [showOverdueModal, setShowOverdueModal] = useState(false)
+
   // Status Change Handler
   const handleStatusChange = async (newStatus: DeliverableStatus) => {
     if (!item) return
+    const activeTasks = tasks.filter(t => t.status !== "cancelled")
+    const allTasksDone = activeTasks.length > 0 && activeTasks.every(t => t.status === "done")
+    if ((newStatus === "done" || (newStatus as any) === "completed") && isPastDue && !allTasksDone) {
+      setShowOverdueModal(true)
+      return
+    }
     setUpdatingStatus(true)
     try {
-      await productionApi.updateDeliverable(item.id, { status: newStatus })
-      const updated = { ...item, status: newStatus }
+      const res = await productionApi.updateDeliverable(item.id, { status: newStatus })
+      const data = (res as any)?.data
+      const updated = {
+        ...item,
+        status: newStatus,
+        overdue_reason: newStatus === "done" ? item.overdue_reason : null,
+        completed_at: data?.completed_at || (newStatus === "done" ? new Date().toISOString() : null),
+        completed_by_name: data?.completed_by_name || (newStatus === "done" ? item.completed_by_name : null),
+      }
       setItem(updated)
       onUpdated(updated)
     } catch {
       // Revert if error
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
+  const handleConfirmOverdue = async (reason: string) => {
+    if (!item) return
+    setUpdatingStatus(true)
+    try {
+      const res = await productionApi.updateDeliverable(item.id, {
+        status: "done",
+        overdue_reason: reason,
+      } as any)
+      const data = (res as any)?.data
+      const updated = {
+        ...item,
+        status: "done" as DeliverableStatus,
+        overdue_reason: reason,
+        completed_at: data?.completed_at || new Date().toISOString(),
+        completed_by_name: data?.completed_by_name || item.completed_by_name,
+        is_completed_late: true,
+      }
+      setItem(updated)
+      onUpdated(updated)
+      setShowOverdueModal(false)
     } finally {
       setUpdatingStatus(false)
     }
@@ -274,9 +317,9 @@ export default function DeliverableDetailSidePanel({
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Deliverable Inspector
             </span>
-            <span className="text-xs font-semibold text-slate-700 truncate block">
-              ID #{item.id}
-            </span>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <DeliverableIdBadge id={item.id} size="xs" showCopyIcon={true} />
+            </div>
           </div>
         </div>
 
@@ -343,9 +386,16 @@ export default function DeliverableDetailSidePanel({
             <h2 className={`text-base font-bold leading-snug flex-1 ${isDone ? "line-through text-slate-400" : "text-slate-900"}`}>
               {item.name}
             </h2>
-            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex-shrink-0 ${TYPE_BADGE[item.type] ?? "bg-slate-100 text-slate-600"}`}>
-              {item.type}
-            </span>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${TYPE_BADGE[item.type] ?? "bg-slate-100 text-slate-600"}`}>
+                {item.type}
+              </span>
+              {(item.is_completed_late || (isDone && item.overdue_reason)) && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                  Completed Late
+                </span>
+              )}
+            </div>
           </div>
         )}
 
@@ -593,6 +643,66 @@ export default function DeliverableDetailSidePanel({
                 </div>
               </div>
             )}
+
+            {/* Completion & Historical Audit Record */}
+            {(isDone || item.completed_at || item.overdue_reason) && (
+              <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/60">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Completion Record</span>
+                  </span>
+                  {(item.is_completed_late || item.overdue_reason) && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                      Completed Late
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                  <div className="bg-white p-2 rounded-lg border border-slate-200/80">
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                      Original Deadline
+                    </span>
+                    <span className="text-xs font-semibold text-slate-700">
+                      {item.original_due_date || item.due_date || "—"}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-2 rounded-lg border border-slate-200/80">
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                      Completed At
+                    </span>
+                    <span className="text-xs font-semibold text-slate-700">
+                      {item.completed_at ? new Date(item.completed_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
+                    </span>
+                  </div>
+
+                  {item.completed_by_name && (
+                    <div className="bg-white p-2 rounded-lg border border-slate-200/80 col-span-2">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                        Completed By
+                      </span>
+                      <span className="text-xs font-semibold text-slate-700">
+                        {item.completed_by_name}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {item.overdue_reason && (
+                  <div className="p-2.5 bg-amber-50/90 border border-amber-200/80 rounded-lg text-xs space-y-1">
+                    <span className="font-bold text-amber-900 text-[11px] flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 text-amber-600" />
+                      Reason for Delay
+                    </span>
+                    <p className="text-amber-800 italic leading-relaxed text-[11px]">
+                      &ldquo;{item.overdue_reason}&rdquo;
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -648,9 +758,12 @@ export default function DeliverableDetailSidePanel({
                       </button>
 
                       <div className="flex-1 min-w-0">
-                        <p className={`text-xs font-medium truncate ${isTaskDone ? "line-through text-slate-400" : "text-slate-800"}`}>
-                          {t.title}
-                        </p>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <TaskIdBadge id={t.id} taskCode={t.task_code} size="xs" />
+                          <p className={`text-xs font-medium truncate ${isTaskDone ? "line-through text-slate-400" : "text-slate-800"}`}>
+                            {t.title}
+                          </p>
+                        </div>
                         <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
                           {t.assignee_name && <span>{t.assignee_name}</span>}
                           {t.due_date && (
@@ -788,6 +901,13 @@ export default function DeliverableDetailSidePanel({
           <Pencil className="w-3.5 h-3.5 mr-1 text-slate-400" /> Edit Title
         </Button>
       </div>
+
+      <CompleteOverdueDeliverableModal
+        open={showOverdueModal}
+        deliverable={item}
+        onClose={() => setShowOverdueModal(false)}
+        onConfirm={handleConfirmOverdue}
+      />
     </aside>
   )
 }

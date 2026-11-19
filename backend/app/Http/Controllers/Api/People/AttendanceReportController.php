@@ -212,8 +212,9 @@ class AttendanceReportController extends Controller
         $departmentFilter = $request->get('department');
 
         $trends = [];
+        $baseAtt = now()->startOfMonth();
         for ($i = $months - 1; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
+            $date = $baseAtt->copy()->subMonthsNoOverflow($i);
             $startDate = $date->copy()->startOfMonth();
             $endDate = $date->copy()->endOfMonth();
 

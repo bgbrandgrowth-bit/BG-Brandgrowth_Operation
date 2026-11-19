@@ -14,6 +14,7 @@ class ProdTask extends Model
     protected $table = 'prod_tasks';
 
     protected $fillable = [
+        'task_code',
         'prod_deliverable_id',
         'crm_contract_id',
         'task_group_id',
@@ -43,6 +44,34 @@ class ProdTask extends Model
         'support_needed',
         'status_reason',
     ];
+
+    protected $appends = [
+        'task_code',
+        'formatted_id',
+    ];
+
+    protected static function booted(): void
+    {
+        static::created(function (ProdTask $task) {
+            if (empty($task->attributes['task_code']) && $task->id) {
+                $code = 'TASK-' . str_pad((string) $task->id, 6, '0', STR_PAD_LEFT);
+                \Illuminate\Support\Facades\DB::table('prod_tasks')
+                    ->where('id', $task->id)
+                    ->update(['task_code' => $code]);
+                $task->attributes['task_code'] = $code;
+            }
+        });
+    }
+
+    public function getTaskCodeAttribute($value): string
+    {
+        return $value ?: ('TASK-' . str_pad((string) ($this->id ?? 0), 6, '0', STR_PAD_LEFT));
+    }
+
+    public function getFormattedIdAttribute(): string
+    {
+        return $this->task_code;
+    }
 
     protected $casts = [
         'due_date'           => 'date:Y-m-d',

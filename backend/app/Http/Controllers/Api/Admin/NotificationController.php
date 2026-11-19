@@ -356,7 +356,11 @@ class NotificationController extends Controller
                 'text'    => $message,
                 'parse_mode' => 'HTML',
             ]);
-            return $response->successful() && $response->json('ok');
+            $ok = $response->successful() && $response->json('ok');
+            if (!$ok) {
+                Log::warning("Telegram client notification rejected (client {$client->id}, chat {$client->telegram_group_id}, status {$response->status()}): " . $response->body());
+            }
+            return $ok;
         } catch (\Exception $e) {
             Log::error("Telegram client notification failed (client {$client->id}): " . $e->getMessage());
             return false;
@@ -467,7 +471,8 @@ class NotificationController extends Controller
         $defaultDeliveryTemplate =
             "📦 <b>Delivery Update</b>\n" .
             "━━━━━━━━━━━━━━━━\n" .
-            "📌 <b>{delivery_name}</b>\n" .
+            "📌 <b>#{delivery_id} - {delivery_name}</b>\n" .
+            "📝 Task: <b>{task_name}</b>\n" .
             "👤 Client: {client_name}\n" .
             "📋 Contract: {contract}\n" .
             "📊 Status: <b>{delivery_status}</b>\n" .
@@ -490,9 +495,13 @@ class NotificationController extends Controller
                 '{deliverable_name}' => 'Sample Deliverable',
                 '{delivery_name}'    => 'Sample Deliverable',
                 '{delivery_title}'   => 'Sample Deliverable',
+                '{delivery_id}'      => '67890',
+                '{deliverable_id}'   => '67890',
+                '{id}'               => '67890',
+                '{task_name}'        => 'Sample Task',
+                '{task_title}'       => 'Sample Task',
                 '{delivery_type}'    => 'video',
                 '{delivery_status}'  => 'In Progress',
-                '{delivery_id}'      => '67890',
                 '{status}'           => 'In Progress',
                 '{due_date}'         => now()->addDays(2)->toDateString(),
                 '{complete_date}'    => now()->addDays(1)->toDateString(),
@@ -505,9 +514,13 @@ class NotificationController extends Controller
                 '[deliverable_name]' => 'Sample Deliverable',
                 '[delivery_name]'    => 'Sample Deliverable',
                 '[delivery_title]'   => 'Sample Deliverable',
+                '[delivery_id]'      => '67890',
+                '[deliverable_id]'   => '67890',
+                '[id]'               => '67890',
+                '[task_name]'        => 'Sample Task',
+                '[task_title]'       => 'Sample Task',
                 '[delivery_type]'    => 'video',
                 '[delivery_status]'  => 'In Progress',
-                '[delivery_id]'      => '67890',
                 '[status]'           => 'In Progress',
                 '[due_date]'         => now()->addDays(2)->toDateString(),
                 '[complete_date]'    => now()->addDays(1)->toDateString(),
@@ -648,7 +661,7 @@ class NotificationController extends Controller
         }
 
         $defaultDelivery = "👷 <b>DELIVERY ASSIGNED</b>\n━━━━━━━━━━━━━━━━\nAssigned To: {staff_name}\nDelivery: {delivery_name}\nContract: {contract}\nClient: {client_name}\nDue Date: {due_date}\n\nDate: {date}\nTime: {time}";
-        $defaultTask     = "📋 <b>TASK ASSIGNED</b>\n━━━━━━━━━━━━━━━━\nAssigned To: {staff_name}\nTask: {task_title}\nDelivery: {delivery_name}\nContract: {contract}\nClient: {client_name}\nDue Date: {due_date}\n\nDate: {date}\nTime: {time}";
+        $defaultTask     = "📋 <b>TASK ASSIGNED</b>\n━━━━━━━━━━━━━━━━\nAssigned To: {staff_name}\nTask ID: {task_id}\nTask: {task_title}\nDelivery: {delivery_name}\nContract: {contract}\nClient: {client_name}\nDue Date: {due_date}\n\nDate: {date}\nTime: {time}";
 
         $template = $type === 'delivery'
             ? (trim((string) ($settings->assignment_delivery_message_template ?? '')) ?: $defaultDelivery)
@@ -657,6 +670,8 @@ class NotificationController extends Controller
         $tokens = [
             '{staff_name}'    => (string) ($vars['staff_name']    ?? '-'),
             '[staff_name]'    => (string) ($vars['staff_name']    ?? '-'),
+            '{task_id}'       => (string) ($vars['task_id']       ?? '-'),
+            '[task_id]'       => (string) ($vars['task_id']       ?? '-'),
             '{delivery_name}' => (string) ($vars['delivery_name'] ?? '-'),
             '[delivery_name]' => (string) ($vars['delivery_name'] ?? '-'),
             '{task_title}'    => (string) ($vars['task_title']    ?? '-'),

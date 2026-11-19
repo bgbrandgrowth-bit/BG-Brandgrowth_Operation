@@ -360,8 +360,14 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Tasks pending acceptance (Inbox badge)
+        // Only count tasks that are genuinely in the pending state and not yet accepted.
+        // In-progress / completed tasks should not appear in the inbox count even if accepted_at is somehow null.
         const unacceptedCount = myTasks.filter((t: any) =>
-          !t.accepted_at && t.status !== "done" && t.status !== "cancelled"
+          !t.accepted_at &&
+          (t.status === "pending" || t.status === "in_progress") &&
+          t.status !== "done" &&
+          t.status !== "completed" &&
+          t.status !== "cancelled"
         ).length
         if (unacceptedCount > 0) {
           next.push({

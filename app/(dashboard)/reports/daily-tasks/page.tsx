@@ -24,15 +24,17 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react"
+import { TaskIdBadge } from "@/components/work/TaskIdBadge"
 
 interface TaskReportTask {
-  id: number
+  id: number | string
+  task_code?: string | null
   title: string
   project?: string
   priority: 'high' | 'medium' | 'low'
   status: 'pending' | 'in-progress' | 'completed' | 'cancelled' | 'blocked'
   due_date?: string
-  source?: 'manual' | 'project' | 'manager'
+  source?: 'manual' | 'project' | 'manager' | 'deliverable' | 'checklist'
   user?: {
     id: number
     name: string
@@ -150,7 +152,7 @@ export default function DailyTaskReportPage() {
     date_to: defaultWeek.dateTo,
     status: "all",
     priority: "all",
-    locked: "manual",
+    locked: "all",
   })
 
   // Close export menu when clicking outside
@@ -778,9 +780,20 @@ export default function DailyTaskReportPage() {
                                 return (
                                   <tr key={task.id} className="border-b last:border-b-0 hover:bg-muted/20 transition">
                                     <td className="px-4 py-2.5">
-                                      <div className="flex items-center gap-2">
+                                      <div className="flex items-center gap-2 min-w-0">
                                         {sc.icon}
-                                        <span className={`font-medium ${task.status === "completed" ? "line-through text-muted-foreground" : ""}`}>
+                                        <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+                                        {task.source === "checklist" && (
+                                          <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-sky-100/70 text-sky-800 dark:bg-sky-950 dark:text-sky-300 shrink-0">
+                                            Checklist
+                                          </span>
+                                        )}
+                                        {task.source === "deliverable" && (
+                                          <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-purple-100/70 text-purple-800 dark:bg-purple-950 dark:text-purple-300 shrink-0">
+                                            Deliverable
+                                          </span>
+                                        )}
+                                        <span className={`font-medium truncate ${task.status === "completed" ? "line-through text-muted-foreground" : ""}`}>
                                           {task.title}
                                         </span>
                                       </div>

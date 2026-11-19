@@ -277,7 +277,7 @@ class DeliverableTemplateController extends Controller
                         'prod_deliverable_id' => $deliverable->id,
                         'crm_contract_id'     => $deliverable->crm_contract_id,
                         'task_group_id'       => $group->id,
-                        'title'               => $taskTpl->title . ' #' . $deliverable->id . ' ' . $deliverable->name,
+                        'title'               => $taskTpl->title,
                         'type'                => $deliverable->type,
                         'status'              => 'pending',
                         'priority'            => 'medium',

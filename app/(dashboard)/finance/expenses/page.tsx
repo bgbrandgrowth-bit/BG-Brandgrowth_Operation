@@ -685,7 +685,7 @@ export default function ExpensesPage() {
         category: categoryName,
         itemType,
         positionOrService: isPayroll ? (r.vendor_name || r.title || "Staff") : (r.title || "Expense Item"),
-        description: r.description || (isPayroll ? "Salary payment" : "Operational expense"),
+        description: r.description || "",
         qty,
         unit,
         total,

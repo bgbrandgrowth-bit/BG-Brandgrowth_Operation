@@ -134,7 +134,6 @@ class WeeklyTeamReportController extends Controller
             'available_staff' => $staffIds->count() - $onLeave,
         ];
 
-        // ── Fetch deliverables for department staff/week ───────────────────
         $deliverablesQuery = ProdDeliverable::with([
             'assignedTo:id,name,department',
             'tasks' => function ($q) {
@@ -143,8 +142,12 @@ class WeeklyTeamReportController extends Controller
             },
             'tasks.assignee:id,name',
             'tasks.assignees:id,name',
-            'contract:id,crm_client_id,client_name',
+            'contract:id,crm_client_id,client_name,service_id,package_id',
             'contract.client:id,company_name',
+            'contract.serviceModel:id,name,category',
+            'template:id,name,category',
+            'service:id,name,category',
+            'inboxItems.service:id,name,category',
         ]);
 
         if ($deptId !== 'all') {
@@ -242,10 +245,14 @@ class WeeklyTeamReportController extends Controller
                 }
             }
 
+            $cat = $d->resolveCategory();
+
             return [
                 'id'                => $d->id,
                 'name'              => $d->name,
-                'type'              => $d->type,
+                'type'              => $cat,
+                'category'          => $cat,
+                'raw_type'          => $d->type,
                 'crm_client_id'     => $d->contract?->crm_client_id,
                 'customer_name'     => $d->contract?->client?->company_name ?? $d->contract?->client_name ?? 'Internal / Others',
                 'request_date'      => $d->request_date?->format('Y-m-d'),
@@ -373,9 +380,13 @@ class WeeklyTeamReportController extends Controller
 
             $effCompletedAt = $t->completed_at ?? ($isDone ? $t->updated_at : null);
 
+            $taskCode = $t->task_code ?: ('TASK-' . str_pad((string) $t->id, 6, '0', STR_PAD_LEFT));
+
             return [
                 'id'               => 'pt_' . $t->id,
                 'raw_id'           => $t->id,
+                'task_code'        => $taskCode,
+                'formatted_id'     => $taskCode,
                 'title'            => $t->title,
                 'deliverable_id'   => $t->prod_deliverable_id,
                 'deliverable_name' => $t->deliverable?->name ?? 'Standalone Task',
@@ -436,9 +447,13 @@ class WeeklyTeamReportController extends Controller
 
             $effCompletedAt = $dt->completed_at ?? ($isDone ? $dt->updated_at : null);
 
+            $taskCode = 'TASK-D' . str_pad((string) $dt->id, 5, '0', STR_PAD_LEFT);
+
             return [
                 'id'               => 'dt_' . $dt->id,
                 'raw_id'           => $dt->id,
+                'task_code'        => $taskCode,
+                'formatted_id'     => $taskCode,
                 'title'            => $dt->title,
                 'deliverable_id'   => null,
                 'deliverable_name' => !empty($dt->project) ? $dt->project : 'Standalone Task',

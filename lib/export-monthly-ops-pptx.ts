@@ -29,6 +29,7 @@ const C = {
   slate100:   "F1F5F9",
   slate200:   "E2E8F0",
   slate400:   "94A3B8",
+  slate500:   "64748B",
   slate600:   "475569",
   slate700:   "334155",
   slate800:   "1E293B",
@@ -142,6 +143,7 @@ function statusColor(st: string): { bg: string; fg: string } {
   if (s === "in_progress" || s === "review") return { bg: C.bluePale, fg: C.blue };
   if (s === "overdue") return { bg: C.redPale, fg: C.red };
   if (s === "pending") return { bg: C.amberPale, fg: C.amber };
+  if (s === "cancelled") return { bg: C.slate100, fg: C.slate600 };
   return { bg: C.slate100, fg: C.slate600 };
 }
 
@@ -155,6 +157,7 @@ export interface MonthlyOpsExportOpts {
     in_progress: number;
     pending: number;
     overdue: number;
+    cancelled?: number;
     completion_rate: number;
   };
   teamCounts: Array<{
@@ -166,6 +169,7 @@ export interface MonthlyOpsExportOpts {
     in_progress: number;
     pending: number;
     overdue: number;
+    cancelled?: number;
     completionRate: number;
   }>;
   clientCounts: Array<{
@@ -176,6 +180,7 @@ export interface MonthlyOpsExportOpts {
     in_progress: number;
     pending: number;
     overdue: number;
+    cancelled?: number;
     completionRate: number;
   }>;
   typeCounts?: Record<string, number>;
@@ -263,17 +268,18 @@ function slide02ExecutiveSummary(pptx: PPT, o: MonthlyOpsExportOpts, n: number, 
   const s = pptx.addSlide();
   addHeader(s, "Executive Summary", `Monthly operational performance, deliverable velocity, and key highlights  |  ${o.periodLabel}`, n, total, o.periodLabel);
 
-  // 6 KPI Cards across the top
+  // 7 KPI Cards across the top
   const kpis = [
     { label: "Total Deliverables", value: String(o.kpis.total),         sub: "All active requests",    accent: C.navy,      bg: C.slate50  },
     { label: "Completed",          value: String(o.kpis.completed),     sub: "Delivered successfully", accent: C.green,     bg: C.greenPale },
     { label: "In Progress",        value: String(o.kpis.in_progress),   sub: "Currently in production",accent: C.blueLight, bg: C.bluePale  },
     { label: "Pending",            value: String(o.kpis.pending),       sub: "Queued / awaiting brief",accent: C.amber,     bg: C.amberPale },
     { label: "Overdue",            value: String(o.kpis.overdue),       sub: "Past due date",          accent: C.red,       bg: C.redPale   },
+    { label: "Cancelled",          value: String(o.kpis.cancelled ?? 0),sub: "Discarded / cancelled",  accent: C.slate500,  bg: C.slate100 },
     { label: "Completion Rate",    value: `${o.kpis.completion_rate}%`, sub: "Overall delivery rate",  accent: C.blue,      bg: C.bluePale  },
   ];
 
-  const cW = 1.98, cH = 1.55, gap = 0.18, startX = 0.45, startY = 1.15;
+  const cW = 1.67, cH = 1.55, gap = 0.12, startX = 0.45, startY = 1.15;
   kpis.forEach((card, i) => {
     kpiCard(s, startX + i * (cW + gap), startY, cW, cH, card);
   });
@@ -289,7 +295,9 @@ function slide02ExecutiveSummary(pptx: PPT, o: MonthlyOpsExportOpts, n: number, 
     fontSize: 10, bold: true, color: C.navy, charSpacing: 0.5,
   });
 
-  const narrative = `Overall monthly deliverable completion reached ${o.kpis.completion_rate}%, with ${o.kpis.completed} out of ${o.kpis.total} deliverables successfully delivered across client accounts. ${
+  const cancelledCount = o.kpis.cancelled ?? 0;
+  const cancelledNarr = cancelledCount > 0 ? ` Additionally, ${cancelledCount} deliverable${cancelledCount > 1 ? "s were" : " was"} cancelled.` : "";
+  const narrative = `Overall monthly deliverable completion reached ${o.kpis.completion_rate}%, with ${o.kpis.completed} out of ${o.kpis.total} deliverables successfully delivered across client accounts.${cancelledNarr} ${
     o.kpis.overdue > 0
       ? `${o.kpis.overdue} deliverable${o.kpis.overdue > 1 ? "s remain" : " remains"} overdue and require${o.kpis.overdue === 1 ? "s" : ""} immediate management follow-up.`
       : "All active deliverables are on schedule with zero overdue items."
@@ -350,13 +358,14 @@ function slide03PerformanceOverview(pptx: PPT, o: MonthlyOpsExportOpts, n: numbe
     o.kpis.in_progress,
     o.kpis.pending,
     o.kpis.overdue,
+    o.kpis.cancelled ?? 0,
   ];
 
   s.addChart(pptx.ChartType.pie, [
-    { name: "Status", labels: ["Completed", "In Progress", "Pending", "Overdue"], values: statusValues },
+    { name: "Status", labels: ["Completed", "In Progress", "Pending", "Overdue", "Cancelled"], values: statusValues },
   ], {
     x: 0.35, y: 1.45, w: 5.8, h: 5.2,
-    chartColors: [C.green, C.blueLight, C.amber, C.red],
+    chartColors: [C.green, C.blueLight, C.amber, C.red, C.slate500],
     showLabel: true, showValue: true, showPercent: true,
     dataLabelFontSize: 10, dataLabelFontBold: true, dataLabelColor: C.white,
     legendPos: "b", legendColor: C.slate700, legendFontSize: 9.5,
@@ -423,20 +432,21 @@ function slide04DeliverablesByAssignee(pptx: PPT, o: MonthlyOpsExportOpts, track
     const chunk = staff.slice(p * pageSize, (p + 1) * pageSize);
 
     const rows: any[][] = [
-      [TH("#","center"), TH("Assignee Name"), TH("Department"), TH("Total","center"), TH("Completed","center"), TH("In Progress","center"), TH("Pending","center"), TH("Overdue","center"), TH("Completion Rate","center")],
+      [TH("#","center"), TH("Assignee Name"), TH("Department"), TH("Total","center"), TH("Completed","center"), TH("In Progress","center"), TH("Pending","center"), TH("Overdue","center"), TH("Cancelled","center"), TH("Completion Rate","center")],
       ...chunk.map((m: any, i: number) => {
         const fill = { color: i % 2 === 0 ? C.white : C.slate50 };
         const rate = m.completionRate || 0;
         const rColor = rate >= 80 ? C.green : rate >= 50 ? C.amber : C.red;
         return [
           TDNum(String(p * pageSize + i + 1)),
-          TD(cut(m.name || "—", 28), { bold: true, color: C.navy, fill }),
-          TD(cut(m.department || o.departmentName || "Production", 24), { fill }),
+          TD(cut(m.name || "—", 26), { bold: true, color: C.navy, fill }),
+          TD(cut(m.department || o.departmentName || "Production", 20), { fill }),
           TDNum(String(m.total), C.navy),
           TDNum(String(m.completed), C.green),
           TDNum(String(m.in_progress), C.blue),
           TDNum(String(m.pending), C.amber),
           TDNum(String(m.overdue), m.overdue > 0 ? C.red : C.green),
+          TDNum(String(m.cancelled ?? 0), C.slate500),
           { text: `${rate}%`, options: { bold: true, fontSize: 9, color: rColor, align: "center", valign: "middle", margin: [3,5,3,5], fill } },
         ];
       }),
@@ -444,7 +454,7 @@ function slide04DeliverablesByAssignee(pptx: PPT, o: MonthlyOpsExportOpts, track
 
     s.addTable(rows, {
       x: 0.35, y: 1.15, w: W - 0.7, h: 5.95,
-      rowH: 0.36, colW: [0.45, 2.7, 2.2, 1.0, 1.1, 1.1, 1.0, 1.0, 1.6],
+      rowH: 0.36, colW: [0.45, 2.5, 1.9, 0.9, 1.0, 1.0, 0.9, 0.9, 0.9, 1.4],
       border: { type: "solid", color: C.slate200, pt: 1 },
       autoPage: false,
     });
@@ -532,19 +542,20 @@ function slide06DeliverablesByClient(pptx: PPT, o: MonthlyOpsExportOpts, tracker
     const chunk = clients.slice(p * pageSize, (p + 1) * pageSize);
 
     const rows: any[][] = [
-      [TH("#","center"), TH("Client / Customer"), TH("Total","center"), TH("Completed","center"), TH("In Progress","center"), TH("Pending","center"), TH("Overdue","center"), TH("Completion Rate","center")],
+      [TH("#","center"), TH("Client / Customer"), TH("Total","center"), TH("Completed","center"), TH("In Progress","center"), TH("Pending","center"), TH("Overdue","center"), TH("Cancelled","center"), TH("Completion Rate","center")],
       ...chunk.map((c: any, i: number) => {
         const fill = { color: i % 2 === 0 ? C.white : C.slate50 };
         const rate = c.completionRate || 0;
         const rColor = rate >= 80 ? C.green : rate >= 50 ? C.amber : C.red;
         return [
           TDNum(String(p * pageSize + i + 1)),
-          TD(cut(c.name || "—", 32), { bold: true, color: C.navy, fill }),
+          TD(cut(c.name || "—", 30), { bold: true, color: C.navy, fill }),
           TDNum(String(c.total), C.navy),
           TDNum(String(c.completed), C.green),
           TDNum(String(c.in_progress), C.blue),
           TDNum(String(c.pending), C.amber),
           TDNum(String(c.overdue), c.overdue > 0 ? C.red : C.green),
+          TDNum(String(c.cancelled ?? 0), C.slate500),
           { text: `${rate}%`, options: { bold: true, fontSize: 9, color: rColor, align: "center", valign: "middle", margin: [3,5,3,5], fill } },
         ];
       }),
@@ -552,7 +563,7 @@ function slide06DeliverablesByClient(pptx: PPT, o: MonthlyOpsExportOpts, tracker
 
     s.addTable(rows, {
       x: 0.35, y: 1.15, w: W - 0.7, h: 5.95,
-      rowH: 0.36, colW: [0.45, 3.8, 1.1, 1.2, 1.2, 1.1, 1.1, 1.6],
+      rowH: 0.36, colW: [0.45, 3.4, 1.0, 1.1, 1.1, 1.0, 1.0, 1.0, 1.5],
       border: { type: "solid", color: C.slate200, pt: 1 },
       autoPage: false,
     });
@@ -664,7 +675,7 @@ function slide08OverdueDeliverables(pptx: PPT, o: MonthlyOpsExportOpts, tracker:
     const today = new Date();
 
     const rows: any[][] = [
-      [TH("#","center"), TH("Deliverable Title"), TH("Type","center"), TH("Assignee"), TH("Client Account"), TH("Due Date","center"), TH("Days Overdue","center"), TH("Status","center")],
+      [TH("#","center"), TH("Deliverable Title"), TH("Category","center"), TH("Assignee"), TH("Client Account"), TH("Due Date","center"), TH("Days Overdue","center"), TH("Status","center")],
       ...chunk.map((d: any, i: number) => {
         const fill = { color: i % 2 === 0 ? C.white : C.redPale };
         let daysOv = "—";
@@ -677,7 +688,7 @@ function slide08OverdueDeliverables(pptx: PPT, o: MonthlyOpsExportOpts, tracker:
         return [
           TDNum(String(p * pageSize + i + 1)),
           TD(cut(d.name || "—", 32), { bold: true, color: C.navy, fill }),
-          TD(d.type ? cut(d.type, 12) : "—", { align: "center", fill }),
+          TD(d.category || d.type ? cut(d.category || d.type, 14) : "—", { align: "center", fill }),
           TD(cut(d.assigned_staff || "Unassigned", 18), { fill }),
           TD(cut(d.customer_name || "Internal / Others", 20), { fill }),
           TDNum(fmtDate(d.due_date), C.red),
@@ -702,20 +713,22 @@ function slide09WorkloadAnalysis(pptx: PPT, o: MonthlyOpsExportOpts, n: number, 
   const s = pptx.addSlide();
   addHeader(s, "Monthly Workload Analysis", `Deliverable distribution by service category and operational volume  |  ${o.periodLabel}`, n, total, o.periodLabel);
 
-  // Calculate deliverable types from deliverables array
+  // Calculate deliverable categories from deliverables array
   const typeMap: Record<string, number> = {};
   o.deliverables.forEach((d) => {
-    const t = d.type || "Unspecified";
-    const label = t.split("-").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    const raw = (d.category || d.type || "Unspecified").trim();
+    const label = raw.includes("-")
+      ? raw.split("-").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+      : raw;
     typeMap[label] = (typeMap[label] || 0) + 1;
   });
 
   const sortedTypes = Object.entries(typeMap).sort((a, b) => b[1] - a[1]);
   const totalD = o.deliverables.length;
 
-  // Left table: Deliverable Types
+  // Left table: Deliverable Categories
   const rows: any[][] = [
-    [TH("#","center"), TH("Deliverable Service Type"), TH("Volume","center"), TH("Workload Share %","center")],
+    [TH("#","center"), TH("Deliverable Category"), TH("Volume","center"), TH("Workload Share %","center")],
     ...sortedTypes.slice(0, 12).map(([type, count], i) => {
       const fill = { color: i % 2 === 0 ? C.white : C.slate50 };
       const pctVal = totalD > 0 ? Math.round((count / totalD) * 100) : 0;

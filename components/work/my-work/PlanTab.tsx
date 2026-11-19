@@ -3,7 +3,7 @@ import { CalendarDays, FolderKanban } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ProdTask } from "@/lib/production-api"
 import { STATUS_BADGE, PRIORITY_BADGE } from "./types"
-import { formatDate, formatStatusLabel, isOverdue, getOverdueDays } from "./utils"
+import { formatDate, formatStatusLabel, isOverdue, getOverdueDays, TaskIdBadge, DeliverableIdBadge } from "./utils"
 
 export type PlanItem = ProdTask & {
   deliverableId: number
@@ -76,9 +76,10 @@ export const PlanTab = React.memo(function PlanTab({
                           <FolderKanban className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
                           <div className="min-w-0">
                             <h4 className="text-[12px] font-bold text-slate-800 truncate">
+                              <span className="font-mono font-bold text-slate-500 mr-1.5">#{group.deliverableId} -</span>
                               {group.deliverableName}
                             </h4>
-                            <p className="text-[10px] text-slate-400 truncate">
+                            <p className="text-[10px] text-slate-400 truncate mt-0.5">
                               {group.clientName ? `${group.clientName}` : ""}{group.contractTitle ? ` · ${group.contractTitle}` : ""}
                             </p>
                           </div>
@@ -95,7 +96,10 @@ export const PlanTab = React.memo(function PlanTab({
                             <div key={`plan-${task.id}`} className="rounded-lg border border-slate-100 hover:border-teal-100 bg-slate-50/20 hover:bg-teal-50/5 p-3 transition-all">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-semibold text-slate-900 truncate">{task.title}</p>
+                                  <div className="flex items-center gap-1.5 mb-1 min-w-0">
+                                    <TaskIdBadge id={task.id} taskCode={task.task_code} />
+                                    <p className="text-sm font-semibold text-slate-900 truncate flex-1">{task.title}</p>
+                                  </div>
                                   <div className="mt-1.5 flex items-center flex-wrap gap-1.5">
                                     <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full border font-semibold", STATUS_BADGE[task.status] ?? STATUS_BADGE.pending)}>
                                       {formatStatusLabel(task.status)}

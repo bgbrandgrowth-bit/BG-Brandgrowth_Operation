@@ -210,6 +210,9 @@ export const portalApi = {
   updateRequest: (id: number, body: Record<string, unknown>) =>
     pFetch(`/client-portal/request/${id}`, { method: "PUT", body: JSON.stringify(body) }),
 
+  deleteRequest: (id: number) =>
+    pFetch(`/client-portal/request/${id}`, { method: "DELETE" }),
+
   myRequests: () => pFetch(`/client-portal/my-requests?_t=${Date.now()}`),
 
   reservedDates: () => pFetch("/client-portal/reserved-dates"),

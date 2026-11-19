@@ -1,7 +1,9 @@
 import pptxgen from "pptxgenjs";
 
 export interface PptxStaffTask {
-  id: number;
+  id: number | string;
+  task_code?: string;
+  formatted_id?: string;
   title: string;
   status: string;
   type?: string;

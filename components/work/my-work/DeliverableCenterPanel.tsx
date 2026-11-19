@@ -34,6 +34,8 @@ import {
   isDueSoon,
   renderTextWithClickableLinks,
   stripScriptHeader,
+  TaskIdBadge,
+  DeliverableIdBadge,
 } from "./utils"
 
 export interface DeliverableCenterPanelProps {
@@ -173,7 +175,7 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
                 className="text-sm font-bold text-gray-900 hover:text-blue-700 underline-offset-2 hover:underline cursor-pointer"
                 title="Open request detail window"
               >
-                {selectedDeliverable.name}
+                #{selectedDeliverable.id} - {selectedDeliverable.name}
               </button>
               <span className="text-[11px] font-semibold text-red-600">Due: {formatDate(selectedDeliverable.due_date)}</span>
             </div>
@@ -215,6 +217,13 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
         <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-3">
           {/* Badges Line */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+            {/* Deliverable ID */}
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200/90 shadow-2xs">
+              <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Deliverable ID:</span>
+              <DeliverableIdBadge id={selectedDeliverable.id} size="xs" showCopyIcon={true} />
+            </div>
+
             {/* Deliverable Handler */}
             <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-blue-200/80 shadow-2xs">
               <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -496,14 +505,17 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
                             />
                           </div>
                         ) : (
-                          <p className={cn(
-                            "text-xs font-semibold truncate",
-                            taskStatus === "completed"
-                              ? "text-gray-400 line-through"
-                              : readOnlyTask
-                                ? "text-red-700"
-                                : selected ? "text-blue-900 font-bold" : "text-gray-800"
-                          )}>{t.title}</p>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <TaskIdBadge id={t.id} taskCode={t.task_code} />
+                            <p className={cn(
+                              "text-xs font-semibold truncate",
+                              taskStatus === "completed"
+                                ? "text-gray-400 line-through"
+                                : readOnlyTask
+                                  ? "text-red-700"
+                                  : selected ? "text-blue-900 font-bold" : "text-gray-800"
+                            )}>{t.title}</p>
+                          </div>
                         )}
                         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                           <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full border font-semibold", PRIORITY_BADGE[t.priority] ?? PRIORITY_BADGE.medium)}>
@@ -697,6 +709,7 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
                         if (sub.assignee_id && Number(sub.assignee_id) === Number(user.id)) return true
                         return canManageTask(selectedTask)
                       })()
+                      const isSavingThis = !!(savingSubtasks?.[sub.id])
                       return (
                         <div
                           key={sub.id}
@@ -705,19 +718,21 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
                           <div className="flex items-center gap-2 flex-1 min-w-0">
                             <button
                               type="button"
-                              disabled={!canManage}
+                              disabled={!canManage || isSavingThis}
                               onClick={e => {
                                 e.stopPropagation()
-                                if (canManage && onToggleSubtask) {
+                                if (canManage && !isSavingThis && onToggleSubtask) {
                                   void onToggleSubtask(selectedTask.id, sub.id, isDone)
                                 }
                               }}
                               className={cn(
                                 "inline-flex items-center justify-center p-0.5 shrink-0 transition-transform",
-                                canManage ? "cursor-pointer active:scale-90" : "cursor-not-allowed opacity-60"
+                                canManage && !isSavingThis ? "cursor-pointer active:scale-90" : "cursor-not-allowed opacity-60"
                               )}
                               title={
-                                !canManage
+                                isSavingThis
+                                  ? "Saving..."
+                                  : !canManage
                                   ? "Only the task assignee can complete this item"
                                   : isDone
                                   ? "Mark incomplete"
@@ -725,7 +740,9 @@ export const DeliverableCenterPanel = React.memo(function DeliverableCenterPanel
                               }
                               aria-label={`${isDone ? "Mark incomplete" : "Mark complete"} checklist item ${sub.title}`}
                             >
-                              {isDone ? (
+                              {isSavingThis ? (
+                                <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />
+                              ) : isDone ? (
                                 <CheckCircle2 className="w-4 h-4 text-emerald-500 transition-colors" />
                               ) : (
                                 <Circle className="w-4 h-4 text-gray-300 hover:text-gray-400 transition-colors" />

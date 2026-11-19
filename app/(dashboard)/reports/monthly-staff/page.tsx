@@ -30,6 +30,7 @@ import {
   Minus,
   Printer,
 } from "lucide-react";
+import { TaskIdBadge } from "@/components/work/TaskIdBadge";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -977,7 +978,10 @@ export default function MonthlyStaffReportPage() {
                                 <tr key={task.id} className={`hover:bg-slate-50 transition-colors ${isDone ? "" : "bg-slate-50/40"}`}>
                                   <td className="px-5 py-3.5 text-slate-400 font-mono text-xs">{idx + 1}</td>
                                   <td className="px-4 py-3.5">
-                                    <p className={`font-semibold ${isDone ? "text-slate-800" : "text-slate-700"}`}>{task.title}</p>
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <TaskIdBadge id={task.id} taskCode={(task as any).task_code} size="xs" />
+                                      <p className={`font-semibold truncate ${isDone ? "text-slate-800" : "text-slate-700"}`}>{task.title}</p>
+                                    </div>
                                     {task.logged_minutes && task.logged_minutes > 0 ? (
                                       <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
                                         ⏱ {fmtMins(task.logged_minutes)} logged

@@ -45,6 +45,35 @@ const PRIORITY_BADGE: Record<string, string> = {
   low:    "bg-slate-50 text-slate-600 border-slate-200",
 }
 
+const SERVICE_COLORS: Record<string, string> = {
+  "Performance Marketing" : "bg-amber-100 text-amber-700 border-amber-200",
+  "Photo Shooting"        : "bg-purple-100 text-purple-700 border-purple-200",
+  "Content Creation"      : "bg-green-100 text-green-700 border-green-200",
+  "Design Production"     : "bg-violet-100 text-violet-700 border-violet-200",
+  "Video Production"      : "bg-red-100 text-red-700 border-red-200",
+  "Social Media"          : "bg-blue-100 text-blue-700 border-blue-200",
+  "Digital Marketing"     : "bg-indigo-100 text-indigo-700 border-indigo-200",
+  "IT Support"            : "bg-teal-100 text-teal-700 border-teal-200",
+  "Strategy and Planning" : "bg-cyan-100 text-cyan-700 border-cyan-200",
+  "Artworks logo"         : "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200",
+  "System Alert"          : "bg-purple-100 text-purple-700 border-purple-200",
+  "Service Not Specified" : "bg-slate-100 text-slate-600 border-slate-200",
+  design                  : "bg-violet-100 text-violet-700 border-violet-200",
+  video                   : "bg-red-100 text-red-700 border-red-200",
+  post                    : "bg-blue-100 text-blue-700 border-blue-200",
+  ads                     : "bg-amber-100 text-amber-700 border-amber-200",
+  copy                    : "bg-green-100 text-green-700 border-green-200",
+  other                   : "bg-gray-100 text-gray-600 border-gray-200",
+}
+
+function getServiceBadgeColor(name?: string | null): string {
+  if (!name) return "bg-slate-100 text-slate-600 border-slate-200";
+  if (SERVICE_COLORS[name]) return SERVICE_COLORS[name];
+  const match = Object.keys(SERVICE_COLORS).find(k => k.toLowerCase() === name.toLowerCase());
+  if (match) return SERVICE_COLORS[match];
+  return "bg-indigo-50 text-indigo-700 border-indigo-200";
+}
+
 export default function InboxDetailSidePanel({
   item,
   onClose,
@@ -60,6 +89,7 @@ export default function InboxDetailSidePanel({
   const queue = classifyClientRequest(item)
   const SourceIcon = SOURCE_ICONS[item.source] ?? Users
   const statusCfg = STATUS_CONFIG[queue] ?? STATUS_CONFIG[item.status] ?? { label: item.status, badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" }
+  const serviceName = item.service_name || (item.type === "notification" ? "System Alert" : "Service Not Specified")
 
   const handleApprove = async () => {
     setActing(true)
@@ -182,6 +212,16 @@ export default function InboxDetailSidePanel({
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6 text-sm">
         {/* Title Section */}
         <div>
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold border ${getServiceBadgeColor(serviceName)}`}>
+              {serviceName}
+            </span>
+            {item.service_type && (
+              <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                {item.service_type}
+              </span>
+            )}
+          </div>
           <h1 className="text-base font-bold text-slate-900 leading-snug break-words">
             {item.title}
           </h1>
@@ -213,14 +253,24 @@ export default function InboxDetailSidePanel({
             </span>
           </div>
 
-          {/* Category */}
-          {(item.service_category || item.type) && (
+          {/* Service */}
+          <div>
+            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
+              Service
+            </label>
+            <div className="font-semibold text-slate-700 bg-white border border-slate-200 rounded-md px-2 py-1 truncate">
+              {serviceName}
+            </div>
+          </div>
+
+          {/* Service Type */}
+          {item.service_type && (
             <div>
               <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                Category
+                Service Type
               </label>
-              <div className="font-semibold text-slate-700 bg-white border border-slate-200 rounded-md px-2 py-1 truncate">
-                {item.service_category || item.type}
+              <div className="font-medium text-slate-700 bg-white border border-slate-200 rounded-md px-2 py-1 truncate">
+                {item.service_type}
               </div>
             </div>
           )}

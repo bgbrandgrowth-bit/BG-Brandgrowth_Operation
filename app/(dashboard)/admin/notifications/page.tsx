@@ -212,7 +212,7 @@ function NotifModule({
 
 // ─── Client Group Row ─────────────────────────────────────────────────────────
 const DEFAULT_REQUEST_TEMPLATE = "📋 <b>New Request</b>\n━━━━━━━━━━━━━━━━\n📌 <b>{request_title}</b>\n👤 Client: {client_name}\n📋 Contract: {contract}\n🏷️ Type: {request_type}\n🗂️ Category: {service_category}\n🛠️ Service: {service}\n📊 Status: <b>{status}</b>\n⚡ Priority: {priority}\n📅 Due: {due_date}"
-const DEFAULT_DELIVERY_TEMPLATE = "📦 <b>Delivery Update</b>\n━━━━━━━━━━━━━━━━\n📌 <b>{delivery_name}</b>\n👤 Client: {client_name}\n📋 Contract: {contract}\n📊 Status: <b>{delivery_status}</b>\n📅 Due: {due_date}\n🏁 Completed: {complete_date}\n⏱️ {work_status}"
+const DEFAULT_DELIVERY_TEMPLATE = "📦 <b>Delivery Update</b>\n━━━━━━━━━━━━━━━━\n📌 <b>#{delivery_id} - {delivery_name}</b>\n📝 Task: <b>{task_name}</b>\n👤 Client: {client_name}\n📋 Contract: {contract}\n📊 Status: <b>{delivery_status}</b>\n📅 Due: {due_date}\n🏁 Completed: {complete_date}\n⏱️ {work_status}"
 
 function ClientGroupRow({ client, botConfigured, onSaved }: {
   client: ClientGroup
@@ -403,7 +403,7 @@ function ClientGroupRow({ client, botConfigured, onSaved }: {
                 rows={8}
                 style={{ width: "100%", fontSize: 11, fontFamily: "monospace", padding: "8px 10px", borderRadius: 8, border: `1px solid ${P.borderBright}`, background: P.surface, color: P.fg, resize: "vertical", boxSizing: "border-box", outline: "none" }}
               />
-              <p style={{ fontSize: 10, color: P.fgFaint, margin: "4px 0 0" }}>Variables: {'{client_name}'}, {'{contract}'}, {'{delivery_name}'}, {'{delivery_status}'}, {'{status}'}, {'{due_date}'}, {'{complete_date}'}, {'{work_status}'}</p>
+              <p style={{ fontSize: 10, color: P.fgFaint, margin: "4px 0 0" }}>Variables: {'{delivery_id}'}, {'{client_name}'}, {'{contract}'}, {'{delivery_name}'}, {'{task_name}'}, {'{delivery_status}'}, {'{status}'}, {'{due_date}'}, {'{complete_date}'}, {'{work_status}'}</p>
           </div>
         </div>
       </div>

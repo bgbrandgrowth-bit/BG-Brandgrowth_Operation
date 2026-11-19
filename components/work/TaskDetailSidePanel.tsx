@@ -19,6 +19,7 @@ import {
   type TaskStatus, type TaskPriority, type ProductionBundle
 } from "@/lib/production-api"
 import { appConfirm } from "@/lib/app-dialog"
+import { TaskIdBadge } from "./TaskIdBadge"
 
 interface TaskDetailSidePanelProps {
   task: ProdTask | null
@@ -303,9 +304,7 @@ export default function TaskDetailSidePanel({
       {/* ── Top Header ── */}
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-bold text-slate-400 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-            #T-{localTask.id}
-          </span>
+          <TaskIdBadge id={localTask.id} taskCode={localTask.task_code} size="sm" />
           {/* Status Dropdown */}
           <Select value={localTask.status} onValueChange={v => handleStatusChange(v as TaskStatus)}>
             <SelectTrigger className="h-7 text-xs font-semibold rounded-full border-0 px-2.5 py-0 shadow-none gap-1.5 bg-white border border-slate-200">

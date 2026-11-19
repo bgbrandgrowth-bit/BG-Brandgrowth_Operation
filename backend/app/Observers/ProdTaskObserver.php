@@ -19,6 +19,7 @@ class ProdTaskObserver
 
             NotificationController::sendAssignmentNotification('task', [
                 'staff_name'    => $task->assignee?->name ?? 'Unknown',
+                'task_id'       => (string) ($task->task_code ?? ('TASK-' . str_pad((string) $task->id, 6, '0', STR_PAD_LEFT))),
                 'task_title'    => (string) ($task->title ?? '-'),
                 'delivery_name' => (string) ($task->deliverable?->name ?? '-'),
                 'contract'      => (string) ($task->deliverable?->contract?->title ?? '-'),

@@ -2,6 +2,10 @@ import React from "react"
 import type { ProdTask, TaskStatus } from "@/lib/production-api"
 import { normalizeDeliverableStatus, normalizeTaskStatus } from "@/lib/work-status"
 import type { MyDeliverable, DeliverableSummary, ParsedFormField } from "./types"
+export { TaskIdBadge, formatTaskId } from "@/components/work/TaskIdBadge"
+export type { TaskIdBadgeProps } from "@/components/work/TaskIdBadge"
+export { DeliverableIdBadge, formatDeliverableId } from "@/components/work/DeliverableIdBadge"
+export type { DeliverableIdBadgeProps } from "@/components/work/DeliverableIdBadge"
 
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -152,7 +156,7 @@ export function saveDeliverablesCache(list: MyDeliverable[]) {
   if (cacheTimer) clearTimeout(cacheTimer)
   cacheTimer = setTimeout(() => {
     try {
-      sessionStorage.setItem("cache_my_work_deliverables_v2", JSON.stringify(list))
+      sessionStorage.setItem("cache_my_work_deliverables_v4", JSON.stringify(list))
     } catch { }
   }, 1000)
 }

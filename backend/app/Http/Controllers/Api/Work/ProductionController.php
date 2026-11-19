@@ -452,7 +452,7 @@ class ProductionController extends Controller
             // Template
             'deliverable_template_id' => $d->deliverable_template_id,
             'template_name'           => $d->template?->name,
-            // Timestamps
+            // Timestamps & Overdue Audit
             'completed_at'            => $d->completed_at?->toISOString(),
             'completed_by'            => $d->completed_by,
             'completed_by_name'       => $d->relationLoaded('completedBy') ? $d->completedBy?->name : ($d->completed_by ? User::where('id', $d->completed_by)->value('name') : null),
@@ -465,6 +465,11 @@ class ProductionController extends Controller
                 'name'        => User::where('id', $d->completed_by)->value('name'),
                 'displayName' => User::where('id', $d->completed_by)->value('name'),
             ] : null),
+            'original_due_date'       => $d->original_due_date?->toDateString() ?? $d->due_date?->toDateString(),
+            'overdue_reason'          => $d->overdue_reason,
+            'is_overdue'              => $d->isOverdue(),
+            'overdue_days'            => $d->overdue_days,
+            'is_completed_late'       => $d->isCompletedLate(),
             'updated_at'              => $d->updated_at?->toISOString(),
             'created_at'              => $d->created_at?->toISOString(),
         ];
@@ -535,6 +540,8 @@ class ProductionController extends Controller
 
         return [
             'id'               => $t->id,
+            'task_code'        => $t->task_code ?: ('TASK-' . str_pad((string) $t->id, 6, '0', STR_PAD_LEFT)),
+            'formatted_id'     => $t->task_code ?: ('TASK-' . str_pad((string) $t->id, 6, '0', STR_PAD_LEFT)),
             'title'            => $t->title,
             'type'             => $t->type,
             'status'           => $t->status,
@@ -558,8 +565,15 @@ class ProductionController extends Controller
             'status_reason'    => $t->status_reason,
             'created_at'       => $t->created_at?->toISOString(),
             'updated_at'       => $t->updated_at?->toISOString(),
-            // Stamped by myDeliverables() to gate UI interactions per viewer
-            'is_mine'          => $t->getAttribute('is_mine') ?? null,
+            // Stamped by myDeliverables() or computed from current user to gate UI interactions per viewer
+            'is_mine'          => $t->getAttribute('is_mine') ?? (
+                Auth::id()
+                    ? (
+                        (!empty($t->assignee_id) && (int) $t->assignee_id === (int) Auth::id())
+                        || ($t->relationLoaded('assignees') && $t->assignees->contains('id', Auth::id()))
+                    )
+                    : null
+            ),
             'subtasks'         => $subtasksList,
             'subtask_count'    => count($subtasksList),
             'subtask_done'     => $subtaskDone,
@@ -1426,7 +1440,7 @@ class ProductionController extends Controller
                     'prod_deliverable_id' => $deliverable->id,
                     'crm_contract_id'     => $deliverable->crm_contract_id,
                     'task_group_id'       => $prodGroup->id,
-                    'title'               => $tplTask->title . ' #' . $deliverable->id . ' ' . $deliverable->name,
+                    'title'               => $tplTask->title,
                     'status'              => 'pending',
                     'priority'            => 'medium',
                     'type'                => $deliverable->type,
@@ -1472,6 +1486,7 @@ class ProductionController extends Controller
             'notes', 'quota_consumed', 'sort_order',
             'request_date', 'requested_by', 'requested_by_user_id',
             'is_extra', 'extra_charge', 'deliverable_template_id',
+            'overdue_reason',
         ]);
 
         if ($request->filled('due_date')) {
@@ -1498,6 +1513,31 @@ class ProductionController extends Controller
 
                 if (!$isDeliverableOwnerOrCreator && !$isPrivileged && !$hasAssignedTask) {
                     return response()->json(['error' => 'You are not authorized to complete this deliverable.'], 403);
+                }
+
+                // Dynamic Overdue Validation:
+                // Check if deliverable deadline has passed (end of due_date day in app timezone)
+                $effectiveDueDate = $request->input('due_date') ?? $d->due_date;
+                $dueEndOfDay = $effectiveDueDate ? Carbon::parse($effectiveDueDate)->endOfDay() : null;
+
+                $activeTasks = $d->tasks()->whereNull('deleted_at')->where('status', '!=', 'cancelled')->get();
+                $allTasksDone = $activeTasks->count() > 0 && $activeTasks->every(fn ($t) => in_array($t->status, ['done', 'completed'], true));
+                $maxTaskComp = $allTasksDone ? $activeTasks->max('completed_at') : null;
+                $completedOnTime = $allTasksDone && $dueEndOfDay && $maxTaskComp && Carbon::parse($maxTaskComp)->lte($dueEndOfDay);
+
+                if ($dueEndOfDay && now()->gt($dueEndOfDay) && !$allTasksDone && !$completedOnTime) {
+                    $reason = trim((string) ($request->input('overdue_reason') ?? $d->overdue_reason ?? ''));
+                    if (mb_strlen($reason) < 10) {
+                        return response()->json([
+                            'error' => 'An overdue reason (minimum 10 characters) is mandatory to complete an overdue deliverable.',
+                            'errors' => [
+                                'overdue_reason' => ['An overdue reason (minimum 10 characters) is mandatory to complete an overdue deliverable.'],
+                            ],
+                        ], 422);
+                    }
+                    $updateFields['overdue_reason'] = $reason;
+                } elseif ($request->filled('overdue_reason')) {
+                    $updateFields['overdue_reason'] = trim((string) $request->input('overdue_reason'));
                 }
             }
         }
@@ -1567,9 +1607,16 @@ class ProductionController extends Controller
         $wasDone        = in_array($prevStatusNorm, ['done', 'completed'], true);
 
         if ($isNowDone && !$wasDone) {
+            $taskMax = $d->tasks()->whereNull('deleted_at')->max('completed_at');
+            $dueEnd = $d->due_date ? Carbon::parse($d->due_date)->endOfDay() : null;
+            if ($taskMax && $dueEnd && Carbon::parse($taskMax)->lte($dueEnd)) {
+                $compAt = Carbon::parse($taskMax);
+            } else {
+                $compAt = $taskMax ? Carbon::parse($taskMax) : now();
+            }
             $d->update([
-                'completed_at' => now(),
-                'completed_by' => Auth::id(),
+                'completed_at' => $d->completed_at ?? $compAt,
+                'completed_by' => Auth::id() ?: $d->completed_by,
             ]);
 
             // Notify Telegram group
@@ -1589,10 +1636,11 @@ class ProductionController extends Controller
                 \Illuminate\Support\Facades\Log::error('Telegram deliverable notification failed: ' . $e->getMessage());
             }
         } elseif (!$isNowDone && $wasDone) {
-            // Reverted from done — clear the completion stamp
+            // Reverted from done — clear the completion stamp and overdue reason
             $d->update([
-                'completed_at' => null,
-                'completed_by' => null,
+                'completed_at'   => null,
+                'completed_by'   => null,
+                'overdue_reason' => null,
             ]);
         }
 
@@ -1692,13 +1740,13 @@ class ProductionController extends Controller
                 ])
             ]);
         }
-        $cacheKey = "my_deliverables_{$me}_" . ($isAll ? '1' : '0');
+        $cacheKey = "my_deliverables_v2_{$me}_" . ($isAll ? '1' : '0');
 
         $data = Cache::store('file')->remember($cacheKey, 60, function () use ($me, $isAll) {
             $deliverables = ProdDeliverable::with([
                 'tasks' => function ($q) {
                     $q->select([
-                        'id', 'prod_deliverable_id', 'crm_contract_id', 'title', 'type', 'status',
+                        'id', 'task_code', 'prod_deliverable_id', 'crm_contract_id', 'title', 'type', 'status',
                         'priority', 'due_date', 'description', 'from_template', 'task_group_id',
                         'assignee_id', 'assigned_at', 'assigned_by', 'accepted_at', 'start_date',
                         'completed_at', 'completed_by', 'status_reason', 'created_at', 'updated_at'
@@ -1752,23 +1800,27 @@ class ProductionController extends Controller
                 $userObj = Auth::user();
                 $userName = $userObj?->name;
 
-                $hasMyTasks = $d->tasks->contains(function ($t) use ($me) {
-                    return $t->assignee_id == $me || ($t->assignees && $t->assignees->contains('id', $me));
-                });
-
                 $isAssignedTeamMe = $userName && !empty($d->assigned_team) && (
                     strtolower(trim($d->assigned_team)) === strtolower(trim($userName)) ||
                     str_contains(strtolower($d->assigned_team), strtolower($userName))
                 );
 
-                // True when deliverable was assigned to/requested by this user,
-                // OR when deliverable-level assigned_to is null/unassigned and user has tasks inside it.
-                $iOwn = ($d->assigned_to == $me || $d->requested_by_user_id == $me || $isAssignedTeamMe || (empty($d->assigned_to) && $hasMyTasks));
+                // is_owner: strictly deliverable-level ownership — who the deliverable was assigned to
+                // or requested by. Task assignments inside do NOT confer deliverable ownership.
+                $iOwn = (
+                    $d->assigned_to == $me
+                    || $d->requested_by_user_id == $me
+                    || $isAssignedTeamMe
+                );
 
                 $d->tasks->each(function ($t) use ($me) {
-                    $isMine = empty($t->assignee_id)
-                        || $t->assignee_id == $me
-                        || ($t->assignees && $t->assignees->contains('id', $me));
+                    // is_mine: only true when the task is EXPLICITLY assigned to this user.
+                    // Unassigned tasks (empty assignee_id) are NOT is_mine for anyone —
+                    // they must be explicitly assigned before appearing in someone's inbox.
+                    $isMine = (
+                        (!empty($t->assignee_id) && $t->assignee_id == $me)
+                        || ($t->assignees && $t->assignees->contains('id', $me))
+                    );
 
                     $t->setAttribute('is_mine', $isMine);
                 });
@@ -1857,9 +1909,16 @@ class ProductionController extends Controller
         if ($request->boolean('is_unassigned')) {
             $q->whereNull('prod_tasks.assignee_id');
         }
-        // ?search=  → title keyword
+        // ?search=  → title or task ID keyword
         if ($search = $request->query('search')) {
-            $q->where('prod_tasks.title', 'like', "%{$search}%");
+            $rawNumber = preg_replace('/\D/', '', $search);
+            $q->where(function ($sq) use ($search, $rawNumber) {
+                $sq->where('prod_tasks.title', 'like', "%{$search}%")
+                   ->orWhere('prod_tasks.task_code', 'like', "%{$search}%");
+                if ($rawNumber !== '') {
+                    $sq->orWhere('prod_tasks.id', (int) $rawNumber);
+                }
+            });
         }
 
         $tasks = $q->orderByRaw("FIELD(priority,'urgent','high','medium','low')")
@@ -1904,7 +1963,7 @@ class ProductionController extends Controller
         $t = ProdTask::create([
             'prod_deliverable_id' => $deliverableId,
             'crm_contract_id'     => $deliverable->crm_contract_id,
-            'title'               => $request->title . ' #' . $deliverable->id . ' ' . $deliverable->name,
+            'title'               => $request->title,
             'type'                => $request->input('type', $deliverable->type),
             'status'              => $request->input('status', 'pending'),
             'assignee_id'         => $leadId,
@@ -1996,7 +2055,7 @@ class ProductionController extends Controller
         // Handle multi-assignee update
         if ($request->has('assignee_ids')) {
             $ids    = array_filter((array) $request->input('assignee_ids'));
-            
+
             // Validate: only internal staff can be assigned (not clients)
             foreach ($ids as $uid) {
                 $u = User::find($uid);
@@ -2007,23 +2066,34 @@ class ProductionController extends Controller
                     );
                 }
             }
-            
+
             $leadId = $ids[0] ?? null;
 
             // Only stamp if the lead assignee is actually changing
             $leadChanges = $leadId && $leadId != $t->assignee_id;
-            $t->update([
+            $reassignUpdate = [
                 'assignee_id' => $leadId,
                 'assigned_at' => $leadChanges ? now() : $t->assigned_at,
                 'assigned_by' => $leadChanges ? Auth::id() : $t->assigned_by,
-            ]);
+            ];
+            // When the assignee changes, the new recipient must accept the task fresh.
+            // Reset acceptance so the task appears in the new assignee's inbox.
+            if ($leadChanges) {
+                $reassignUpdate['accepted_at'] = null;
+                $reassignUpdate['start_date']  = null;
+                // Revert to pending so the inbox filter picks it up
+                if (!in_array($t->status, ['done', 'completed', 'cancelled'], true)) {
+                    $reassignUpdate['status'] = 'pending';
+                }
+            }
+            $t->update($reassignUpdate);
 
             // Sync pivot: preserve existing timestamps, stamp new ones
             $now   = now();
             $actor = Auth::id();
-                $existingPivot = DB::table('prod_task_assignees')
-                    ->where('prod_task_id', $t->id)
-                    ->pluck('assigned_at', 'user_id');
+            $existingPivot = DB::table('prod_task_assignees')
+                ->where('prod_task_id', $t->id)
+                ->pluck('assigned_at', 'user_id');
             $pivotData = collect($ids)->mapWithKeys(function ($uid) use ($existingPivot, $now, $actor) {
                 $existingAssignedAt = $existingPivot->get($uid);
                 return [
@@ -2039,15 +2109,25 @@ class ProductionController extends Controller
             // Legacy single-assignee path (from older callers)
             $leadId = $request->input('assignee_id');
             $leadChanges = $leadId && $leadId != $t->assignee_id;
-            $t->update([
+            $reassignUpdate = [
                 'assignee_id' => $leadId,
                 'assigned_at' => $leadChanges ? now() : $t->assigned_at,
                 'assigned_by' => $leadChanges ? Auth::id() : $t->assigned_by,
-            ]);
+            ];
+            // When the assignee changes, reset acceptance so the task re-enters the new assignee's inbox.
+            if ($leadChanges) {
+                $reassignUpdate['accepted_at'] = null;
+                $reassignUpdate['start_date']  = null;
+                if (!in_array($t->status, ['done', 'completed', 'cancelled'], true)) {
+                    $reassignUpdate['status'] = 'pending';
+                }
+            }
+            $t->update($reassignUpdate);
+
             if ($leadId) {
-            $existingPivot = DB::table('prod_task_assignees')
-                ->where('prod_task_id', $t->id)
-                ->pluck('assigned_at', 'user_id');
+                $existingPivot = DB::table('prod_task_assignees')
+                    ->where('prod_task_id', $t->id)
+                    ->pluck('assigned_at', 'user_id');
                 $existingAssignedAt = $existingPivot->get($leadId);
                 $t->assignees()->syncWithoutDetaching([
                     $leadId => [
@@ -2055,12 +2135,35 @@ class ProductionController extends Controller
                         'assigned_by' => $existingAssignedAt ? null : Auth::id(),
                     ]
                 ]);
+                // Remove any previous assignees who are no longer the recipient
+                $t->assignees()->where('user_id', '!=', $leadId)->detach();
             } else {
                 $t->assignees()->detach();
             }
         }
 
-        $this->syncDeliverableStatusFromTasks((int) $t->prod_deliverable_id, $actor?->id ?? Auth::id());
+        $deliverable = ProdDeliverable::find($t->prod_deliverable_id);
+        $oldDelivStatus = $deliverable?->status;
+
+        $this->syncDeliverableStatusFromTasks((int) $t->prod_deliverable_id, $actor?->id ?? Auth::id(), $t);
+
+        $deliverable = $deliverable?->fresh();
+        $delivStatusChanged = $deliverable && $oldDelivStatus !== $deliverable->status;
+
+        if (!empty($isCompletedNow) && empty($wasCompleted) && !$delivStatusChanged && $deliverable) {
+            $dueDateLabel = $t->due_date ? \Carbon\Carbon::parse($t->due_date)->toDateString() : ($deliverable->due_date ? $deliverable->due_date->toDateString() : '-');
+            $workStatus = ($t->due_date && now()->gt(\Carbon\Carbon::parse($t->due_date)->endOfDay())) ? 'Over Due' : 'On Time';
+            \App\Observers\ProdDeliverableObserver::sendDeliveryTelegramNotification(
+                deliverable: $deliverable,
+                toStatus: 'done',
+                fromStatus: null,
+                triggerTask: $t,
+                overrideTaskName: $t->title,
+                overrideStatusLabel: 'Done',
+                overrideCompleteDate: now()->toDateString(),
+                overrideWorkStatus: $workStatus
+            );
+        }
 
         $t->load('assignee:id,name,email', 'assignees', 'subtasks');
 
@@ -2096,19 +2199,20 @@ class ProductionController extends Controller
         $t = ProdTask::with(['assignee', 'assignees', 'subtasks', 'deliverable'])->findOrFail($id);
         $actor = (int) Auth::id();
 
-        // Check if task is unassigned, assigned to current actor, owned via its
-        // deliverable, pending/unaccepted, or being actioned by manager/admin.
-        $isUnassigned        = empty($t->assignee_id) && ($t->assignees->isEmpty());
-        $isAssigned          = $this->taskIsAssignedToUser($t, $actor);
-        $isDeliverableOwner  = $t->deliverable && (
-            (int) $t->deliverable->assigned_to === $actor
-            || (int) $t->deliverable->requested_by_user_id === $actor
-        );
-        $isPendingUnaccepted = is_null($t->accepted_at) && $t->status === 'pending';
-        $isPrivileged        = $this->isPrivilegedProductionActor(Auth::user());
+        // Only the current task assignee (recipient) or a privileged admin/manager may accept.
+        // Deliverable owners who are NOT the task assignee cannot accept on behalf of someone else.
+        $isUnassigned = empty($t->assignee_id) && $t->assignees->isEmpty();
+        $isAssigned   = $this->taskIsAssignedToUser($t, $actor);
+        $isPrivileged = $this->isPrivilegedProductionActor(Auth::user());
 
-        if (!$isUnassigned && !$isAssigned && !$isDeliverableOwner && !$isPendingUnaccepted && !$isPrivileged) {
-            return response()->json(['error' => 'You can only accept tasks assigned to you or pending inbox tasks.'], 403);
+        // Block if the task is already accepted
+        if (!is_null($t->accepted_at)) {
+            return response()->json(['error' => 'This task has already been accepted.'], 422);
+        }
+
+        // Allow: (a) task is unassigned and user is self-claiming, (b) user IS the assignee, (c) privileged actor
+        if (!$isUnassigned && !$isAssigned && !$isPrivileged) {
+            return response()->json(['error' => 'You can only accept tasks that are assigned to you.'], 403);
         }
 
         $v = Validator::make($request->all(), [
@@ -2128,8 +2232,9 @@ class ProductionController extends Controller
             $updateData['due_date'] = $request->start_date;
         }
 
+        // If the task was unassigned and a privileged actor or self-claimer is accepting, assign them.
         $assigneeChanged = false;
-        if (empty($t->assignee_id) || ($isPendingUnaccepted && (int) $t->assignee_id !== $actor && !$isAssigned)) {
+        if ($isUnassigned) {
             $updateData['assignee_id'] = $actor;
             $updateData['assigned_at'] = now();
             $updateData['assigned_by'] = $actor;
@@ -2173,6 +2278,18 @@ class ProductionController extends Controller
         $actor = Auth::user();
         $actorId = (int) ($actor?->id ?? Auth::id() ?? 1);
         $actorName = $actor?->name ?? 'Staff';
+        $isPrivileged = $this->isPrivilegedProductionActor($actor);
+
+        // Only the current assignee or a privileged actor may reject.
+        $isAssigned = $this->taskIsAssignedToUser($t, $actorId);
+        if (!$isAssigned && !$isPrivileged) {
+            return response()->json(['error' => 'You can only reject tasks that are assigned to you.'], 403);
+        }
+
+        // Prevent rejecting an already-completed task
+        if (in_array($t->status, ['done', 'completed'], true)) {
+            return response()->json(['error' => 'Completed tasks cannot be rejected.'], 422);
+        }
 
         // Find Deliverable Owner (assigned_to on deliverable, or requested_by_user_id, or assigned_by)
         $deliverableOwnerId = null;
@@ -2182,7 +2299,9 @@ class ProductionController extends Controller
                 ?? $t->deliverable->assigned_by;
         }
 
-        // If the rejector is NOT the deliverable owner, send task back to Deliverable Owner
+        // Determine who should now receive the rejected task:
+        // If there's a distinct deliverable owner, route back to them.
+        // If the current actor IS the deliverable owner, unassign the task.
         $targetAssigneeId = ($deliverableOwnerId && (int) $deliverableOwnerId !== $actorId)
             ? (int) $deliverableOwnerId
             : null;
@@ -2419,9 +2538,11 @@ class ProductionController extends Controller
     public function inbox(Request $request)
     {
         $q = ProdRequestInbox::with([
-            'contract:id,title,client_name',
-            'service:id,name,pricing_amount',
+            'contract:id,title,client_name,service_id',
+            'service:id,name,category,pricing_amount',
             'convertedDeliverable.assignedTo:id,name',
+            'convertedDeliverable.service:id,name,category',
+            'invoice:id,service_id',
         ])
         ->whereNull('deleted_at');
 
@@ -2476,30 +2597,67 @@ class ProductionController extends Controller
                 'rejected'       => $summaryRejected,
                 'systemAlerts'   => $summaryAlerts,
             ],
-            'data' => $items->map(fn ($i) => [
-                'id'                        => $i->id,
-                'title'                     => $i->title,
-                'type'                      => $i->type,
-                'description'               => $i->description,
-                'status'                    => WorkStatus::normalizeRequest($i->status) ?? 'new',
-                'source'                    => $i->source,
-                'requested_by'              => $i->requested_by,
-                'notes'                     => $i->notes,
-                'crm_contract_id'           => $i->crm_contract_id,
-                'contract_title'            => $i->contract?->title,
-                'client_name'               => $i->contract?->client_name,
-                'service_id'                => $i->service_id,
-                'service_name'              => $i->service?->name,
-                'service_category'          => $i->service?->category,
-                'service_price'             => $i->service ? (float) $i->service->pricing_amount : null,
-                'priority'                  => $i->priority,
-                'due_date'                  => $i->due_date?->toDateString(),
-                'converted_deliverable_id'  => $i->converted_deliverable_id,
-                'assigned_to'               => $i->convertedDeliverable?->assigned_to,
-                'assigned_to_name'          => $i->convertedDeliverable?->assignedTo?->name ?? $i->convertedDeliverable?->assigned_team,
-                'created_at'                => $i->created_at->toIso8601String(),
-                'updated_at'                => $i->updated_at->toIso8601String(),
-            ])->values(),
+            'data' => $items->map(function ($i) {
+                // 1. Resolve Service record (direct, deliverable, contract, or invoice)
+                $service = $i->service ?? $i->convertedDeliverable?->service;
+                if (!$service && $i->service_id) {
+                    $service = \App\Models\Service::find($i->service_id);
+                }
+                if (!$service && $i->crm_contract_id && $i->contract?->service_id) {
+                    $service = \App\Models\Service::find($i->contract->service_id);
+                }
+                if (!$service && $i->crm_invoice_id && $i->invoice?->service_id) {
+                    $service = \App\Models\Service::find($i->invoice->service_id);
+                }
+
+                // 2. Resolve primary service name and secondary service type dynamically
+                if ($service) {
+                    $cat = trim((string) ($service->category ?? ''));
+                    $nm  = trim((string) ($service->name ?? ''));
+
+                    if ($cat !== '') {
+                        $primaryServiceName   = $cat;
+                        $secondaryServiceType = ($nm !== '' && mb_strtolower($nm) !== mb_strtolower($cat)) ? $nm : null;
+                    } else {
+                        $primaryServiceName   = $nm !== '' ? $nm : 'Service Not Specified';
+                        $secondaryServiceType = null;
+                    }
+                } else {
+                    if ($i->type === 'notification') {
+                        $primaryServiceName   = 'System Alert';
+                        $secondaryServiceType = null;
+                    } else {
+                        $primaryServiceName   = 'Service Not Specified';
+                        $secondaryServiceType = null;
+                    }
+                }
+
+                return [
+                    'id'                        => $i->id,
+                    'title'                     => $i->title,
+                    'type'                      => $i->type,
+                    'description'               => $i->description,
+                    'status'                    => WorkStatus::normalizeRequest($i->status) ?? 'new',
+                    'source'                    => $i->source,
+                    'requested_by'              => $i->requested_by,
+                    'notes'                     => $i->notes,
+                    'crm_contract_id'           => $i->crm_contract_id,
+                    'contract_title'            => $i->contract?->title,
+                    'client_name'               => $i->contract?->client_name,
+                    'service_id'                => $i->service_id ?? $service?->id,
+                    'service_name'              => $primaryServiceName,
+                    'service_type'              => $secondaryServiceType,
+                    'service_category'          => $service?->category ?? ($primaryServiceName !== 'Service Not Specified' ? $primaryServiceName : null),
+                    'service_price'             => $service ? (float) $service->pricing_amount : null,
+                    'priority'                  => $i->priority,
+                    'due_date'                  => $i->due_date?->toDateString(),
+                    'converted_deliverable_id'  => $i->converted_deliverable_id,
+                    'assigned_to'               => $i->convertedDeliverable?->assigned_to,
+                    'assigned_to_name'          => $i->convertedDeliverable?->assignedTo?->name ?? $i->convertedDeliverable?->assigned_team,
+                    'created_at'                => $i->created_at->toIso8601String(),
+                    'updated_at'                => $i->updated_at->toIso8601String(),
+                ];
+            })->values(),
         ]);
     }
 
@@ -2627,6 +2785,17 @@ class ProductionController extends Controller
 
         $contract = CrmContract::with('package')->findOrFail($item->crm_contract_id);
 
+        if (!$item->service_id) {
+            $fallbackServiceId = $item->convertedDeliverable?->service_id
+                ?? $contract->service_id
+                ?? $item->invoice?->service_id;
+            if ($fallbackServiceId) {
+                $item->service_id = $fallbackServiceId;
+                $item->save();
+                $item->load('service');
+            }
+        }
+
         // Auto-resolve catalogue item: explicit override → service_id → name match
         $catalogueId = $request->input('catalogue_id');
 
@@ -2707,6 +2876,7 @@ class ProductionController extends Controller
                 if ($deliverable) {
                     $alreadyDeducted = (bool) $deliverable->credits_deducted;
                     $deliverable->update([
+                        'service_id'              => $deliverable->service_id ?? $item->service_id,
                         'name'                    => $request->input('name') ?: $item->title,
                         'type'                    => $this->resolveValidType($request->input('type'), $request->input('name') ?: $item->title, $item->service?->name),
                         'due_date'                => $request->due_date,
@@ -2727,6 +2897,7 @@ class ProductionController extends Controller
             if (!$deliverable) {
                 $deliverable = ProdDeliverable::create([
                     'crm_contract_id'         => $item->crm_contract_id,
+                    'service_id'              => $item->service_id,
                     'contract_period_id'      => $period->id,
                     'catalogue_id'            => $catalogue?->id,
                     'name'                    => $request->input('name') ?: $item->title,
@@ -2888,13 +3059,13 @@ class ProductionController extends Controller
         ]);
     }
 
-    private function syncDeliverableStatusFromTasks(int $deliverableId, ?int $actorId = null): void
+    private function syncDeliverableStatusFromTasks(int $deliverableId, ?int $actorId = null, ?ProdTask $triggerTask = null): void
     {
         $deliverable = ProdDeliverable::find($deliverableId);
         if (!$deliverable) {
             return;
         }
-        $deliverable->syncStatusFromTasks($actorId ?: Auth::id());
+        $deliverable->syncStatusFromTasks($actorId ?: Auth::id(), $triggerTask);
     }
 
     // DELETE /work/production/inbox/{id}

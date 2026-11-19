@@ -18,7 +18,7 @@ import {
 import type { ProdTask } from "@/lib/production-api"
 import { normalizeTaskStatus } from "@/lib/work-status"
 import type { MyDeliverable } from "./types"
-import { formatDate, formatStatusLabel } from "./utils"
+import { formatDate, formatStatusLabel, TaskIdBadge } from "./utils"
 
 export interface TaskRightInspectorProps {
   selectedTask: ProdTask | null
@@ -65,7 +65,10 @@ export const TaskRightInspector = React.memo(function TaskRightInspector({
   return (
     <section className="min-h-0 bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col shadow-sm overflow-y-scroll custom-scrollbar max-h-[calc(100vh-170px)]">
       <div className="pb-3 border-b border-gray-100 space-y-1.5">
-        <p className="text-sm font-bold text-gray-900">Task Detail</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-gray-900">Task Detail</p>
+          <TaskIdBadge id={selectedTask.id} taskCode={selectedTask.task_code} size="xs" />
+        </div>
         <p className={cn(
           "text-xs font-medium",
           normalizeTaskStatus(selectedTask.status) === "completed"

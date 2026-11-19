@@ -54,7 +54,7 @@ class MonthlyFinanceReportController extends Controller
                 ->whereNotIn('status', ['paid', 'cancelled'])->sum('remaining_amount');
 
             // Previous month for delta
-            $ps = $start->copy()->subMonth()->startOfMonth();
+            $ps = $start->copy()->subMonthNoOverflow()->startOfMonth();
             $pe = $ps->copy()->endOfMonth();
             $prevReceived = (float) IncomeRecord::whereBetween('invoice_date', [$ps, $pe])
                 ->whereNotIn('payment_status', ['draft', 'cancelled'])->sum('received_amount');

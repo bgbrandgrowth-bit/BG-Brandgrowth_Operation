@@ -111,6 +111,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reserved-dates',              [ClientPortalController::class, 'reservedDates']);
         Route::post('/request',                    [ClientPortalController::class, 'submitRequest']);
         Route::put('/request/{requestId}',         [ClientPortalController::class, 'updateRequest']);
+        Route::delete('/request/{requestId}',      [ClientPortalController::class, 'deleteRequest']);
         Route::get('/my-requests',                 [ClientPortalController::class, 'myRequests']);
         Route::get('/my-wallet',                   [ClientPortalController::class, 'myWallet']);
         Route::post('/topup-request',              [ClientPortalController::class, 'requestTopup']);
@@ -856,3 +857,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/reports/monthly/{reportId}/actions/{actionId}', [\App\Http\Controllers\Api\Finance\MonthlyFinanceReportController::class, 'destroyAction']);
     });
 });
+
+
+
+
+

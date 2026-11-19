@@ -18,6 +18,7 @@ import {
 import { workApi } from "@/lib/work-api"
 import { appConfirm, appAlert } from "@/lib/app-dialog"
 import { cn } from "@/lib/utils"
+import { TaskIdBadge } from "./TaskIdBadge"
 
 // Types matching Backend Task Model
 interface UserBrief {
@@ -32,6 +33,7 @@ interface ProjectBrief {
 
 interface TaskItem {
   id: number
+  task_code?: string | null
   title: string
   description: string | null
   project_id: number | null
@@ -467,8 +469,11 @@ export default function TaskManagementPanel({
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredTasks.map(task => (
                     <tr key={task.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-slate-900 truncate max-w-[150px]" title={task.title}>
-                        {task.title}
+                      <td className="py-3 px-3 font-semibold text-slate-900 truncate max-w-[220px]" title={task.title}>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+                          <span className="truncate">{task.title}</span>
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-slate-500">
                         {task.user?.name ? (
@@ -571,7 +576,10 @@ export default function TaskManagementPanel({
           {viewingTask && (
             <div className="space-y-4 py-2">
               <div className="border-b border-slate-100 pb-3">
-                <h4 className="text-base font-bold text-slate-900">{viewingTask.title}</h4>
+                <div className="flex items-center gap-2">
+                  <TaskIdBadge id={viewingTask.id} taskCode={viewingTask.task_code} size="sm" />
+                  <h4 className="text-base font-bold text-slate-900">{viewingTask.title}</h4>
+                </div>
                 <p className="text-xs text-slate-500 mt-1 whitespace-pre-wrap">{viewingTask.description || "No description provided."}</p>
               </div>
 

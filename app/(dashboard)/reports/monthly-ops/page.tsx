@@ -62,42 +62,44 @@ function exportToExcel(
   const td = (txt: string, bold = false, right = false, bg = "") =>
     `<td style="padding:5px 10px;border:1px solid #d1d5db;font-size:11px;${bold ? "font-weight:700;" : ""}${right ? "text-align:right;" : ""}${bg ? `background:${bg};` : ""}">${txt}</td>`;
 
-  const filterInfo = `Customer: ${filters.customer} | Team Member: ${filters.teamMember} | Type: ${filters.type} | Status: ${filters.status} | Creation Date: ${filters.creationDate || "—"} | Due Month: ${filters.dueMonth || "—"}`;
+  const filterInfo = `Customer: ${filters.customer} | Team Member: ${filters.teamMember} | Category: ${filters.type} | Status: ${filters.status} | Creation Date: ${filters.creationDate || "—"} | Due Month: ${filters.dueMonth || "—"}`;
 
-  // Calculate deliverables count by type
+  // Calculate deliverables count by category/type
   const typeCounts: Record<string, number> = {};
   deliverables.forEach((d) => {
-    const t = d.type || "Unspecified";
+    const t = d.category || d.type || "Unspecified";
     typeCounts[t] = (typeCounts[t] ?? 0) + 1;
   });
 
   // Calculate deliverables count by client
-  const clientSummary: Record<string, { total: number; completed: number; in_progress: number; pending: number; overdue: number }> = {};
+  const clientSummary: Record<string, { total: number; completed: number; in_progress: number; pending: number; overdue: number; cancelled: number }> = {};
   deliverables.forEach((d) => {
     const c = d.customer_name || "Internal / Others";
     if (!clientSummary[c]) {
-      clientSummary[c] = { total: 0, completed: 0, in_progress: 0, pending: 0, overdue: 0 };
+      clientSummary[c] = { total: 0, completed: 0, in_progress: 0, pending: 0, overdue: 0, cancelled: 0 };
     }
     clientSummary[c].total += 1;
     const st = d.status;
     if (st === "completed" || st === "done") clientSummary[c].completed += 1;
     else if (st === "in_progress" || st === "review") clientSummary[c].in_progress += 1;
     else if (st === "overdue") clientSummary[c].overdue += 1;
+    else if (st === "cancelled") clientSummary[c].cancelled += 1;
     else clientSummary[c].pending += 1;
   });
 
   // Calculate deliverables count by team member / assignee
-  const teamSummary: Record<string, { total: number; completed: number; in_progress: number; pending: number; overdue: number }> = {};
+  const teamSummary: Record<string, { total: number; completed: number; in_progress: number; pending: number; overdue: number; cancelled: number }> = {};
   deliverables.forEach((d) => {
     const s = d.assigned_staff || "Unassigned";
     if (!teamSummary[s]) {
-      teamSummary[s] = { total: 0, completed: 0, in_progress: 0, pending: 0, overdue: 0 };
+      teamSummary[s] = { total: 0, completed: 0, in_progress: 0, pending: 0, overdue: 0, cancelled: 0 };
     }
     teamSummary[s].total += 1;
     const st = d.status;
     if (st === "completed" || st === "done") teamSummary[s].completed += 1;
     else if (st === "in_progress" || st === "review") teamSummary[s].in_progress += 1;
     else if (st === "overdue") teamSummary[s].overdue += 1;
+    else if (st === "cancelled") teamSummary[s].cancelled += 1;
     else teamSummary[s].pending += 1;
   });
 
@@ -107,11 +109,10 @@ function exportToExcel(
     .map(([type, count]) => {
       const pct = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
       const label = type === "Unspecified"
-        ? "Unspecified Type"
-        : type
-            .split("-")
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-            .join(" ");
+        ? "Unspecified Category"
+        : type.includes("-")
+            ? type.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")
+            : type;
       return `<tr>
         ${td(label)}
         ${td(String(count), true, true)}
@@ -124,7 +125,7 @@ function exportToExcel(
     .sort((a, b) => b[1].total - a[1].total)
     .map(([cName, cStats]) => {
       const pct = totalCount > 0 ? Math.round((cStats.total / totalCount) * 100) : 0;
-      const compRate = cStats.total > 0 ? Math.round((cStats.completed / cStats.total) * 100) : 0;
+      const compRate = (cStats.total - cStats.cancelled) > 0 ? Math.round((cStats.completed / (cStats.total - cStats.cancelled)) * 100) : 0;
       return `<tr>
         ${td(cName, true)}
         ${td(String(cStats.total), true, true)}
@@ -133,6 +134,7 @@ function exportToExcel(
         ${td(String(cStats.in_progress), false, true, "#eff6ff")}
         ${td(String(cStats.pending), false, true, "#fffbeb")}
         ${td(String(cStats.overdue), false, true, "#fef2f2")}
+        ${td(String(cStats.cancelled), false, true, "#f3f4f6")}
         ${td(`${compRate}%`, true, true, "#ecfdf5")}
       </tr>`;
     })
@@ -142,7 +144,7 @@ function exportToExcel(
     .sort((a, b) => b[1].total - a[1].total)
     .map(([tName, tStats]) => {
       const pct = totalCount > 0 ? Math.round((tStats.total / totalCount) * 100) : 0;
-      const compRate = tStats.total > 0 ? Math.round((tStats.completed / tStats.total) * 100) : 0;
+      const compRate = (tStats.total - tStats.cancelled) > 0 ? Math.round((tStats.completed / (tStats.total - tStats.cancelled)) * 100) : 0;
       return `<tr>
         ${td(tName, true)}
         ${td(String(tStats.total), true, true)}
@@ -151,6 +153,7 @@ function exportToExcel(
         ${td(String(tStats.in_progress), false, true, "#eff6ff")}
         ${td(String(tStats.pending), false, true, "#fffbeb")}
         ${td(String(tStats.overdue), false, true, "#fef2f2")}
+        ${td(String(tStats.cancelled), false, true, "#f3f4f6")}
         ${td(`${compRate}%`, true, true, "#ecfdf5")}
       </tr>`;
     })
@@ -159,7 +162,7 @@ function exportToExcel(
   const rows = deliverables.map((d, i) => `<tr>
     ${td(String(i + 1), false, true)}
     ${td(d.name)}
-    ${td(d.type || "—")}
+    ${td(d.category || d.type || "—")}
     ${td(d.customer_name)}
     ${td(d.assigned_staff || "—")}
     ${td(d.request_date ? new Date(d.request_date).toLocaleDateString("en-GB") : "—")}
@@ -192,6 +195,7 @@ function exportToExcel(
         ${th("In Progress")}
         ${th("Pending")}
         ${th("Overdue")}
+        ${th("Cancelled")}
         ${th("Completion Rate")}
       </tr>
     </thead>
@@ -202,6 +206,7 @@ function exportToExcel(
         ${td(String(kpis.in_progress), true, true, "#eff6ff")}
         ${td(String(kpis.pending), true, true, "#fffbeb")}
         ${td(String(kpis.overdue), true, true, "#fef2f2")}
+        ${td(String(kpis.cancelled ?? 0), true, true, "#f3f4f6")}
         ${td(`${kpis.completion_rate}%`, true, true, "#ecfdf5")}
       </tr>
     </tbody>
@@ -218,6 +223,7 @@ function exportToExcel(
         ${th("In Progress")}
         ${th("Pending")}
         ${th("Overdue")}
+        ${th("Cancelled")}
         ${th("Completion Rate")}
       </tr>
     </thead>
@@ -237,6 +243,7 @@ function exportToExcel(
         ${th("In Progress")}
         ${th("Pending")}
         ${th("Overdue")}
+        ${th("Cancelled")}
         ${th("Completion Rate")}
       </tr>
     </thead>
@@ -245,11 +252,11 @@ function exportToExcel(
     </tbody>
   </table>
 
-  <h3 style="color:#1e3a5f;font-size:12px;margin-bottom:4px">Deliverables by Type</h3>
+  <h3 style="color:#1e3a5f;font-size:12px;margin-bottom:4px">Deliverables by Category</h3>
   <table style="border-collapse:collapse;margin-bottom:16px">
     <thead>
       <tr>
-        ${th("Deliverable Type")}
+        ${th("Category")}
         ${th("Amount")}
         ${th("Percentage")}
       </tr>
@@ -265,7 +272,7 @@ function exportToExcel(
       <tr>
         ${th("No.")}
         ${th("Deliverable Title")}
-        ${th("Deliverable Type")}
+        ${th("Category")}
         ${th("Customer")}
         ${th("Assignee")}
         ${th("Request Date")}
@@ -300,12 +307,33 @@ const TYPE_CONFIG: Record<string, { label: string; colorClass: string; bgClass: 
     borderClass: "border-purple-200 dark:border-purple-800",
     icon: "🎨"
   },
+  "video-production": {
+    label: "Video Production",
+    colorClass: "text-red-700 dark:text-red-300",
+    bgClass: "bg-red-50 dark:bg-red-950/20",
+    borderClass: "border-red-200 dark:border-red-800",
+    icon: "🎥"
+  },
+  "content-strategy-planning": {
+    label: "Content Strategy & Planning",
+    colorClass: "text-emerald-700 dark:text-emerald-300",
+    bgClass: "bg-emerald-50 dark:bg-emerald-950/20",
+    borderClass: "border-emerald-200 dark:border-emerald-800",
+    icon: "📝"
+  },
   "digital-marketing": {
     label: "Digital Marketing",
     colorClass: "text-blue-700 dark:text-blue-300",
     bgClass: "bg-blue-50 dark:bg-blue-950/20",
     borderClass: "border-blue-200 dark:border-blue-800",
     icon: "📢"
+  },
+  "social-media-management": {
+    label: "Social Media Management",
+    colorClass: "text-sky-700 dark:text-sky-300",
+    bgClass: "bg-sky-50 dark:bg-sky-950/20",
+    borderClass: "border-sky-200 dark:border-sky-800",
+    icon: "📱"
   },
   "performance-marketing": {
     label: "Performance Marketing",
@@ -321,15 +349,22 @@ const TYPE_CONFIG: Record<string, { label: string; colorClass: string; bgClass: 
     borderClass: "border-amber-200 dark:border-amber-800",
     icon: "📷"
   },
-  "video-production": {
-    label: "Video Production",
-    colorClass: "text-red-700 dark:text-red-300",
-    bgClass: "bg-red-50 dark:bg-red-950/20",
-    borderClass: "border-red-200 dark:border-red-800",
-    icon: "🎥"
+  "printing-packaging": {
+    label: "Printing & Packaging",
+    colorClass: "text-teal-700 dark:text-teal-300",
+    bgClass: "bg-teal-50 dark:bg-teal-950/20",
+    borderClass: "border-teal-200 dark:border-teal-800",
+    icon: "📦"
+  },
+  "website-tech": {
+    label: "Website & Tech",
+    colorClass: "text-indigo-700 dark:text-indigo-300",
+    bgClass: "bg-indigo-50 dark:bg-indigo-950/20",
+    borderClass: "border-indigo-200 dark:border-indigo-800",
+    icon: "💻"
   },
   "unspecified": {
-    label: "Unspecified Type",
+    label: "Unspecified Category",
     colorClass: "text-slate-700 dark:text-slate-300",
     bgClass: "bg-slate-50 dark:bg-slate-900/20",
     borderClass: "border-slate-200 dark:border-slate-800",
@@ -338,12 +373,13 @@ const TYPE_CONFIG: Record<string, { label: string; colorClass: string; bgClass: 
 };
 
 function getTypeConfig(type: string) {
+  const normalizedKey = type.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (TYPE_CONFIG[normalizedKey]) return TYPE_CONFIG[normalizedKey];
   if (TYPE_CONFIG[type]) return TYPE_CONFIG[type];
   
-  const label = type
-    .split("-")
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  const label = type.includes("-")
+    ? type.split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")
+    : type;
     
   return {
     label,
@@ -480,7 +516,7 @@ export default function MonthlyOpsReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [customer, status, selectedType, selectedUser, creationDate, dueMonth, isDefaultFilter, dashboardData]);
+  }, [customer, status, selectedType, selectedUser, creationDate, dueMonth, isDefaultFilter]);
 
   useEffect(() => {
     fetchDashboardData();
@@ -554,11 +590,13 @@ export default function MonthlyOpsReportPage() {
       });
     }
 
-    // Type filter
+    // Category / Type filter
     if (selectedType !== "all") {
       list = list.filter((d) => {
-        if (selectedType === "unspecified") return !d.type || d.type === "unspecified";
-        return d.type === selectedType;
+        const cat = (d.category || d.type || "").toLowerCase();
+        const sel = selectedType.toLowerCase();
+        if (selectedType === "unspecified") return !cat || cat === "unspecified";
+        return cat === sel || cat.includes(sel) || sel.includes(cat);
       });
     }
 
@@ -567,16 +605,22 @@ export default function MonthlyOpsReportPage() {
       list = list.filter((d) => {
         if (status === "completed") return d.status === "completed" || d.status === "done";
         if (status === "in_progress") return d.status === "in_progress" || d.status === "review";
+        if (status === "pending") return d.status === "pending" || d.status === "todo" || d.status === "draft";
+        if (status === "overdue") return d.status === "overdue";
+        if (status === "cancelled") return d.status === "cancelled";
         return d.status === status;
       });
     }
 
-    // Due Month filter
+    // Due Month filter: strictly match due_date; only fallback to request_date if due_date is not set
     if (dueMonth && dueMonth !== "") {
       list = list.filter((d) => {
-        const targetDate = d.due_date ? d.due_date.split("T")[0] : (d.request_date ? d.request_date.split("T")[0] : "");
-        if (!targetDate) return false;
-        return targetDate.startsWith(dueMonth);
+        const dueDate = d.due_date ? d.due_date.split("T")[0] : "";
+        const reqDate = d.request_date ? d.request_date.split("T")[0] : "";
+        if (dueDate) {
+          return dueDate.startsWith(dueMonth);
+        }
+        return reqDate ? reqDate.startsWith(dueMonth) : false;
       });
     }
 
@@ -596,7 +640,7 @@ export default function MonthlyOpsReportPage() {
         (d) =>
           (d.name && d.name.toLowerCase().includes(q)) ||
           (d.customer_name && d.customer_name.toLowerCase().includes(q)) ||
-          (d.type && d.type.toLowerCase().includes(q)) ||
+          ((d.category || d.type) && (d.category || d.type).toLowerCase().includes(q)) ||
           (d.assigned_staff && d.assigned_staff.toLowerCase().includes(q))
       );
     }
@@ -659,6 +703,7 @@ export default function MonthlyOpsReportPage() {
     let in_progress = 0;
     let pending = 0;
     let overdue = 0;
+    let cancelled = 0;
 
     filteredDeliverables.forEach((d: any) => {
       const st = d.status;
@@ -668,13 +713,16 @@ export default function MonthlyOpsReportPage() {
         in_progress++;
       } else if (st === "overdue") {
         overdue++;
+      } else if (st === "cancelled") {
+        cancelled++;
       } else {
         pending++;
       }
     });
 
     const total = filteredDeliverables.length;
-    const completion_rate = total > 0 ? Math.round((completed / total) * 1000) / 10 : 0;
+    const totalActive = total - cancelled;
+    const completion_rate = totalActive > 0 ? Math.round((completed / totalActive) * 1000) / 10 : 0;
 
     return {
       total,
@@ -682,6 +730,7 @@ export default function MonthlyOpsReportPage() {
       in_progress,
       pending,
       overdue,
+      cancelled,
       completion_rate,
     };
   }, [filteredDeliverables, dashboardData?.kpis, customer, selectedUser, selectedType, status, dueMonth, creationDate, searchQuery]);
@@ -797,7 +846,7 @@ export default function MonthlyOpsReportPage() {
     let hasUnspecified = false;
     if (dashboardData?.deliverables) {
       dashboardData.deliverables.forEach((d: any) => {
-        const t = d.type;
+        const t = d.category || d.type;
         if (!t) {
           counts["unspecified"] = (counts["unspecified"] ?? 0) + 1;
           hasUnspecified = true;
@@ -820,6 +869,7 @@ export default function MonthlyOpsReportPage() {
       in_progress: number;
       pending: number;
       overdue: number;
+      cancelled: number;
       completionRate: number;
     }> = {};
 
@@ -836,6 +886,7 @@ export default function MonthlyOpsReportPage() {
           in_progress: 0,
           pending: 0,
           overdue: 0,
+          cancelled: 0,
           completionRate: 0,
         };
       });
@@ -864,6 +915,7 @@ export default function MonthlyOpsReportPage() {
             in_progress: 0,
             pending: 0,
             overdue: 0,
+            cancelled: 0,
             completionRate: 0,
           };
         }
@@ -876,6 +928,8 @@ export default function MonthlyOpsReportPage() {
           map[uId].in_progress += 1;
         } else if (st === "overdue") {
           map[uId].overdue += 1;
+        } else if (st === "cancelled") {
+          map[uId].cancelled = (map[uId].cancelled ?? 0) + 1;
         } else {
           map[uId].pending += 1;
         }
@@ -885,7 +939,7 @@ export default function MonthlyOpsReportPage() {
     return Object.values(map)
       .map(u => ({
         ...u,
-        completionRate: u.total > 0 ? Math.round((u.completed / u.total) * 100) : 0,
+        completionRate: (u.total - (u.cancelled ?? 0)) > 0 ? Math.round((u.completed / (u.total - (u.cancelled ?? 0))) * 100) : 0,
       }))
       .filter(u => u.total > 0 || selectedUser === u.id || (selectedUser !== "all" && assigneeNameForFilters.toLowerCase() === u.name.toLowerCase()))
       .sort((a, b) => b.total - a.total);
@@ -901,6 +955,7 @@ export default function MonthlyOpsReportPage() {
       in_progress: number;
       pending: number;
       overdue: number;
+      cancelled: number;
       completionRate: number;
     }> = {};
 
@@ -916,6 +971,7 @@ export default function MonthlyOpsReportPage() {
           in_progress: 0,
           pending: 0,
           overdue: 0,
+          cancelled: 0,
           completionRate: 0,
         };
       });
@@ -944,6 +1000,7 @@ export default function MonthlyOpsReportPage() {
             in_progress: 0,
             pending: 0,
             overdue: 0,
+            cancelled: 0,
             completionRate: 0,
           };
         }
@@ -956,6 +1013,8 @@ export default function MonthlyOpsReportPage() {
           map[cId].in_progress += 1;
         } else if (st === "overdue") {
           map[cId].overdue += 1;
+        } else if (st === "cancelled") {
+          map[cId].cancelled = (map[cId].cancelled ?? 0) + 1;
         } else {
           map[cId].pending += 1;
         }
@@ -965,7 +1024,7 @@ export default function MonthlyOpsReportPage() {
     return Object.values(map)
       .map(c => ({
         ...c,
-        completionRate: c.total > 0 ? Math.round((c.completed / c.total) * 100) : 0,
+        completionRate: (c.total - (c.cancelled ?? 0)) > 0 ? Math.round((c.completed / (c.total - (c.cancelled ?? 0))) * 100) : 0,
       }))
       .sort((a, b) => b.total - a.total);
   }, [dashboardData?.deliverables, dashboardData?.customers, filteredDeliverables, selectedUser, selectedType, status, dueMonth, creationDate, searchQuery]);
@@ -976,7 +1035,7 @@ export default function MonthlyOpsReportPage() {
   const filteredTypeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     filteredDeliverables.forEach((d: any) => {
-      const t = d.type || "unspecified";
+      const t = d.category || d.type || "unspecified";
       counts[t] = (counts[t] ?? 0) + 1;
     });
     return counts;
@@ -1076,7 +1135,7 @@ export default function MonthlyOpsReportPage() {
           }
           .grid {
             display: grid !important;
-            grid-template-columns: repeat(6, 1fr) !important;
+            grid-template-columns: repeat(7, 1fr) !important;
             gap: 10px !important;
           }
           .grid-cols-1.md\\:grid-cols-2 {
@@ -1198,7 +1257,7 @@ export default function MonthlyOpsReportPage() {
           ) : (
             <>
               {/* KPI Cards Section */}
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3.5">
                 <Card className="border-slate-200 hover:shadow-md transition-all duration-300">
                   <CardContent className="p-4 flex flex-col justify-between h-full">
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Deliverables</p>
@@ -1252,6 +1311,18 @@ export default function MonthlyOpsReportPage() {
                       <p className="text-2xl font-bold text-red-700">{kpis.overdue}</p>
                       <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-bold">
                         {kpis.total > 0 ? Math.round((kpis.overdue / kpis.total) * 100) : 0}%
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-200 bg-slate-50/20 hover:shadow-md transition-all duration-300">
+                  <CardContent className="p-4 flex flex-col justify-between h-full">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Cancelled</p>
+                    <div className="flex items-baseline justify-between mt-2">
+                      <p className="text-2xl font-bold text-slate-700">{kpis.cancelled ?? 0}</p>
+                      <span className="text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">
+                        {kpis.total > 0 ? Math.round(((kpis.cancelled ?? 0) / kpis.total) * 100) : 0}%
                       </span>
                     </div>
                   </CardContent>
@@ -1318,7 +1389,10 @@ export default function MonthlyOpsReportPage() {
                           return (
                             <div
                               key={user.id || user.name}
-                              onClick={() => setSelectedUser(selectedUser === user.id ? "all" : user.id)}
+                              onClick={() => {
+                                setSelectedUser(selectedUser === user.id ? "all" : user.id);
+                                setCurrentPage(1);
+                              }}
                               className={`p-3.5 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
                                 isSelected
                                   ? `ring-2 ${theme.ring} shadow-md bg-indigo-50/70 border-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-700`
@@ -1450,7 +1524,10 @@ export default function MonthlyOpsReportPage() {
                         return (
                           <div
                             key={client.id || client.name}
-                            onClick={() => setCustomer(customer === client.id ? "all" : client.id)}
+                            onClick={() => {
+                              setCustomer(customer === client.id ? "all" : client.id);
+                              setCurrentPage(1);
+                            }}
                             className={`p-3.5 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
                               isSelected
                                 ? `ring-2 ${theme.ring} shadow-md bg-indigo-50/70 border-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-700`
@@ -1534,13 +1611,13 @@ export default function MonthlyOpsReportPage() {
                 </CardContent>
               </Card>
 
-              {/* Deliverable Types Breakdown Card */}
+              {/* Deliverable Categories Breakdown Card */}
               <Card className="border-slate-200 hover:shadow-md transition-all duration-300">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-bold flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Deliverables by Type Quick View
+                    <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Deliverables by Category Quick View
                   </CardTitle>
-                  <CardDescription className="text-[11px]">Breakdown of currently retrieved deliverables by their type.</CardDescription>
+                  <CardDescription className="text-[11px]">Breakdown of currently retrieved deliverables by their category.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
@@ -1786,7 +1863,10 @@ export default function MonthlyOpsReportPage() {
                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Customer</label>
                         <select
                           value={customer}
-                          onChange={(e) => setCustomer(e.target.value)}
+                          onChange={(e) => {
+                            setCustomer(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         >
                           <option value="all">All Customers</option>
@@ -1800,7 +1880,10 @@ export default function MonthlyOpsReportPage() {
                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Assignee</label>
                         <select
                           value={selectedUser}
-                          onChange={(e) => setSelectedUser(e.target.value)}
+                          onChange={(e) => {
+                            setSelectedUser(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         >
                           <option value="all">All Assignees</option>
@@ -1813,14 +1896,17 @@ export default function MonthlyOpsReportPage() {
                         </select>
                       </div>
 
-                      <div className="space-y-1 w-36">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</label>
+                      <div className="space-y-1 w-44">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Category</label>
                         <select
                           value={selectedType}
-                          onChange={(e) => setSelectedType(e.target.value)}
+                          onChange={(e) => {
+                            setSelectedType(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         >
-                          <option value="all">All Types</option>
+                          <option value="all">All Categories</option>
                           {dashboardData?.types?.map((t: string) => (
                             <option key={t} value={t}>{t}</option>
                           ))}
@@ -1831,7 +1917,10 @@ export default function MonthlyOpsReportPage() {
                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</label>
                         <select
                           value={status}
-                          onChange={(e) => setStatus(e.target.value)}
+                          onChange={(e) => {
+                            setStatus(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         >
                           <option value="all">All Statuses</option>
@@ -1848,7 +1937,10 @@ export default function MonthlyOpsReportPage() {
                         <input
                           type="date"
                           value={creationDate}
-                          onChange={(e) => setCreationDate(e.target.value)}
+                          onChange={(e) => {
+                            setCreationDate(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         />
                       </div>
@@ -1858,13 +1950,23 @@ export default function MonthlyOpsReportPage() {
                         <input
                           type="month"
                           value={dueMonth}
-                          onChange={(e) => setDueMonth(e.target.value)}
+                          onChange={(e) => {
+                            setDueMonth(e.target.value);
+                            setCurrentPage(1);
+                          }}
                           className="w-full border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-background"
                         />
                       </div>
 
                       <div className="flex gap-2">
-                        <Button onClick={() => startRefresh(() => { fetchDashboardData() })} size="sm" className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+                        <Button
+                          onClick={() => {
+                            setCurrentPage(1);
+                            startRefresh(() => { fetchDashboardData(); });
+                          }}
+                          size="sm"
+                          className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                        >
                           Apply
                         </Button>
                         <Button variant="outline" size="sm" onClick={handleResetFilters} className="h-7 text-xs">
@@ -1882,8 +1984,8 @@ export default function MonthlyOpsReportPage() {
                           <th className="px-3 border-r border-slate-200 text-left w-[20%] cursor-pointer hover:bg-slate-200/50" onClick={() => handleSort('name')}>
                             Deliverable Title {sortField === 'name' ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}
                           </th>
-                          <th className="px-3 border-r border-slate-200 text-left w-[12%] cursor-pointer hover:bg-slate-200/50" onClick={() => handleSort('type')}>
-                            Deliverable Type {sortField === 'type' ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}
+                          <th className="px-3 border-r border-slate-200 text-left w-[14%] cursor-pointer hover:bg-slate-200/50" onClick={() => handleSort('type')}>
+                            Category {sortField === 'type' ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}
                           </th>
                           <th className="px-3 border-r border-slate-200 text-left w-[18%] cursor-pointer hover:bg-slate-200/50" onClick={() => handleSort('customer_name')}>
                             Customer {sortField === 'customer_name' ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}
@@ -1917,8 +2019,12 @@ export default function MonthlyOpsReportPage() {
                             const serialNo = (currentPage - 1) * itemsPerPage + idx + 1;
                             const badgeCls: Record<string, string> = {
                               completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                              done: "bg-emerald-50 text-emerald-700 border-emerald-200",
                               in_progress: "bg-blue-50 text-blue-700 border-blue-200",
+                              review: "bg-blue-50 text-blue-700 border-blue-200",
                               pending: "bg-amber-50 text-amber-700 border-amber-200",
+                              todo: "bg-amber-50 text-amber-700 border-amber-200",
+                              draft: "bg-amber-50 text-amber-700 border-amber-200",
                               overdue: "bg-red-50 text-red-700 border-red-200",
                               cancelled: "bg-slate-100 text-slate-600 border-slate-200",
                             };
@@ -1929,8 +2035,8 @@ export default function MonthlyOpsReportPage() {
                                 <td className="px-3 border-r border-slate-200 font-sans break-words whitespace-normal text-slate-800 font-semibold py-2" title={d.name}>
                                   {d.name}
                                 </td>
-                                <td className="px-3 border-r border-slate-200 font-sans truncate text-slate-700" title={d.type}>
-                                  {d.type || "—"}
+                                <td className="px-3 border-r border-slate-200 font-sans truncate text-slate-700" title={d.category || d.type}>
+                                  {d.category || d.type || "—"}
                                 </td>
                                 <td className="px-3 border-r border-slate-200 font-sans truncate text-slate-700" title={d.customer_name}>{d.customer_name}</td>
                                 <td className="px-3 border-r border-slate-200 font-sans truncate text-slate-700" title={d.assigned_staff}>
@@ -2014,9 +2120,9 @@ export default function MonthlyOpsReportPage() {
                     <tr className="bg-slate-50 text-[9px] uppercase font-bold text-slate-600">
                       <th className="p-2 border border-slate-300 w-[3%] text-center">No.</th>
                       <th className="p-2 border border-slate-300 text-left w-[21%]">Deliverable Title</th>
-                      <th className="p-2 border border-slate-300 text-left w-[11%]">Deliverable Type</th>
-                      <th className="p-2 border border-slate-300 text-left w-[16%]">Customer</th>
-                      <th className="p-2 border border-slate-300 text-left w-[12%]">Assignee</th>
+                      <th className="p-2 border border-slate-300 text-left w-[13%]">Category</th>
+                      <th className="p-2 border border-slate-300 text-left w-[15%]">Customer</th>
+                      <th className="p-2 border border-slate-300 text-left w-[11%]">Assignee</th>
                       <th className="p-2 border border-slate-300 text-center w-[9%]">Request Date</th>
                       <th className="p-2 border border-slate-300 text-center w-[9%]">Due Date</th>
                       <th className="p-2 border border-slate-300 text-center w-[11%]">Status</th>
@@ -2031,7 +2137,7 @@ export default function MonthlyOpsReportPage() {
                           {d.name}
                         </td>
                         <td className="p-2 border border-slate-300 font-sans break-words whitespace-normal text-slate-600" style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>
-                          {d.type || "—"}
+                          {d.category || d.type || "—"}
                         </td>
                         <td className="p-2 border border-slate-300 font-sans break-words whitespace-normal text-slate-700">{d.customer_name}</td>
                         <td className="p-2 border border-slate-300 font-sans break-words whitespace-normal text-slate-700">{d.assigned_staff || "—"}</td>

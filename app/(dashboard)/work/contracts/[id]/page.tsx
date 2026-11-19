@@ -28,6 +28,8 @@ import { deliverableTemplateApi, type DeliverableTemplate } from "@/lib/delivera
 import { apiClient } from "@/lib/api-client"
 import { appConfirm } from "@/lib/app-dialog"
 import DeliverableTaskBoard from "@/components/work/deliverable-task-board"
+import CompleteOverdueDeliverableModal from "@/components/work/CompleteOverdueDeliverableModal"
+import { TaskIdBadge } from "@/components/work/TaskIdBadge"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -326,6 +328,7 @@ function DeliverableSection({
 }) {
   const [expanded, setExpanded]       = useState(true)
   const [editingStatus, setEditingStatus] = useState(false)
+  const [showOverdueModal, setShowOverdueModal] = useState(false)
   const [showAddTask, setShowAddTask] = useState(false)
   const [newTask, setNewTask]         = useState<Partial<ProdTask>>({ status: "pending", priority: "medium" })
   const [addingTask, setAddingTask]   = useState(false)
@@ -363,6 +366,14 @@ function DeliverableSection({
           <Select
             value={deliverable.status}
             onValueChange={async v => {
+              const isPastDue = deliverable.due_date && new Date(deliverable.due_date).getTime() < new Date().setHours(0,0,0,0) && deliverable.status !== "done" && deliverable.status !== "cancelled"
+              const activeTasks = (deliverable.tasks ?? []).filter(t => t.status !== "cancelled")
+              const allTasksDone = activeTasks.length > 0 && activeTasks.every(t => t.status === "done" || (t.status as any) === "completed")
+              if ((v === "done" || v === "completed") && isPastDue && !allTasksDone) {
+                setShowOverdueModal(true)
+                setEditingStatus(false)
+                return
+              }
               await onUpdateDeliverable(deliverable.id, { status: v as DeliverableStatus })
               setEditingStatus(false)
             }}
@@ -373,12 +384,22 @@ function DeliverableSection({
             </SelectContent>
           </Select>
         ) : (
-          <button
-            className={`text-[11px] px-2 py-0.5 rounded font-medium ${DSTATUS_BADGE[deliverable.status] ?? "bg-gray-100 text-gray-500"}`}
-            onClick={() => setEditingStatus(true)}
-          >
-            {deliverable.status.replace(/_/g, " ")}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              className={`text-[11px] px-2 py-0.5 rounded font-medium ${DSTATUS_BADGE[deliverable.status] ?? "bg-gray-100 text-gray-500"}`}
+              onClick={() => setEditingStatus(true)}
+            >
+              {deliverable.status.replace(/_/g, " ")}
+            </button>
+            {(deliverable.is_completed_late || (deliverable.status === "done" && deliverable.overdue_reason)) && (
+              <span
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300"
+                title={deliverable.overdue_reason ? `Completed late: ${deliverable.overdue_reason}` : "Completed after original due date"}
+              >
+                Completed Late
+              </span>
+            )}
+          </div>
         )}
         {deliverable.due_date && (
           <span className="text-[11px] text-gray-400">
@@ -500,6 +521,16 @@ function DeliverableSection({
           />
         </div>
       )}
+
+      <CompleteOverdueDeliverableModal
+        open={showOverdueModal}
+        deliverable={deliverable}
+        onClose={() => setShowOverdueModal(false)}
+        onConfirm={async (reason) => {
+          await onUpdateDeliverable(deliverable.id, { status: "done" as DeliverableStatus, overdue_reason: reason } as any)
+          setShowOverdueModal(false)
+        }}
+      />
     </div>
   )
 }
@@ -1276,7 +1307,12 @@ export default function BundleDetailPage() {
                 <tbody>
                   {allTasks.map(task => (
                     <tr key={task.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-2.5 font-medium text-gray-800">{task.title}</td>
+                      <td className="px-4 py-2.5 font-medium text-gray-800">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+                          <span className="truncate">{task.title}</span>
+                        </div>
+                      </td>
                       <td className="px-4 py-2.5 text-gray-500">
                         {(bundle.deliverables ?? []).find(d => (d.tasks ?? []).some(t => t.id === task.id))?.name ?? "—"}
                       </td>

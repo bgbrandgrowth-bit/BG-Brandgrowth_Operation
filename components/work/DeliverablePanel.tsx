@@ -26,6 +26,9 @@ import { serviceCategoriesApi, serviceRequestFieldsApi, type ServiceCategory } f
 import { deliverableTemplateApi, type DeliverableTemplate } from "@/lib/deliverable-template-api"
 import { getPageCache, PAGE_KEYS } from "@/lib/page-cache"
 import DeliverableDetailSidePanel from "./DeliverableDetailSidePanel"
+import CompleteOverdueDeliverableModal from "./CompleteOverdueDeliverableModal"
+import { TaskIdBadge } from "./TaskIdBadge"
+import { DeliverableIdBadge } from "./DeliverableIdBadge"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -479,6 +482,43 @@ function EditDialog({
                 )}
               </div>
             </div>
+
+            {/* Completion & Overdue Details */}
+            {(item.is_completed_late || item.overdue_reason || item.completed_at) && (
+              <div className="bg-amber-50/80 border border-amber-200 rounded-lg p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                    Completion Record
+                  </span>
+                  {(item.is_completed_late || item.overdue_reason) && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 border border-amber-300">
+                      Completed Late
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs text-gray-700 pt-1">
+                  <div>
+                    <span className="text-gray-400 block text-[11px]">Original Due Date</span>
+                    <span className="font-medium text-gray-800">
+                      {item.original_due_date ? formatLocalDate(item.original_due_date, { day:"numeric", month:"short", year:"numeric" }) : (item.due_date ? formatLocalDate(item.due_date, { day:"numeric", month:"short", year:"numeric" }) : "—")}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block text-[11px]">Completed At</span>
+                    <span className="font-medium text-gray-800">
+                      {item.completed_at ? formatLocalDate(item.completed_at, { day:"numeric", month:"short", year:"numeric" }) : "—"}
+                    </span>
+                  </div>
+                </div>
+                {item.overdue_reason && (
+                  <div className="pt-1.5 border-t border-amber-200/60">
+                    <span className="text-[11px] font-semibold text-amber-900 block">Reason for Delay:</span>
+                    <p className="text-xs text-amber-800 italic mt-0.5 leading-relaxed">&ldquo;{item.overdue_reason}&rdquo;</p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Dynamic fields (parsed from notes) */}
             {parsedNotes.length > 0 && (
@@ -1001,8 +1041,28 @@ export default function DeliverablePanel({
     await load(true)
   }
 
+  const [overdueTargetDeliverable, setOverdueTargetDeliverable] = useState<ProdDeliverable | null>(null)
+
   const handleStatusChange = async (id: number, status: DeliverableStatus) => {
+    const target = deliverables.find(d => d.id === id)
+    const isPastDue = target?.due_date && new Date(target.due_date).getTime() < new Date().setHours(0,0,0,0) && target.status !== "done" && target.status !== "cancelled"
+    const activeTasks = (target?.tasks ?? []).filter(t => t.status !== "cancelled")
+    const allTasksDone = activeTasks.length > 0 && activeTasks.every(t => t.status === "done")
+    if ((status === "done" || (status as any) === "completed") && isPastDue && !allTasksDone) {
+      setOverdueTargetDeliverable(target)
+      return
+    }
     await productionApi.updateDeliverable(id, { status })
+    await load(true)
+  }
+
+  const handleConfirmOverdueCompletion = async (reason: string) => {
+    if (!overdueTargetDeliverable) return
+    await productionApi.updateDeliverable(overdueTargetDeliverable.id, {
+      status: "done",
+      overdue_reason: reason,
+    } as any)
+    setOverdueTargetDeliverable(null)
     await load(true)
   }
 
@@ -1358,6 +1418,7 @@ export default function DeliverablePanel({
           <div className="flex-1 min-w-0 pr-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`text-xs font-semibold ${isDone ? "line-through text-gray-400" : isSelected ? "text-blue-900 font-bold" : "text-gray-800"}`}>
+                <span className="font-mono font-bold text-slate-500 mr-1.5">#{d.id} -</span>
                 {d.name}
               </span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${TYPE_BADGE[d.type] ?? "bg-gray-100 text-gray-600"}`}>
@@ -1427,6 +1488,16 @@ export default function DeliverablePanel({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Completed Late Badge */}
+          {(d.is_completed_late || (d.status === "done" && d.overdue_reason)) && (
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 flex-shrink-0 cursor-help"
+              title={d.overdue_reason ? `Completed late: ${d.overdue_reason}` : "Completed after original due date"}
+            >
+              Completed Late
+            </span>
+          )}
 
           {/* Subtasks Count Button */}
           <button
@@ -1501,9 +1572,12 @@ export default function DeliverablePanel({
                     <Circle className="w-3.5 h-3.5 text-gray-300 hover:text-blue-400" />
                   )}
                 </button>
-                <p className={`text-[12px] flex-1 min-w-0 truncate ${t.status === "done" ? "line-through text-gray-400" : "text-gray-700"}`}>
-                  {t.title}
-                </p>
+                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                  <TaskIdBadge id={t.id} taskCode={t.task_code} size="xs" />
+                  <p className={`text-[12px] flex-1 min-w-0 truncate ${t.status === "done" ? "line-through text-gray-400" : "text-gray-700"}`}>
+                    {t.title}
+                  </p>
+                </div>
                 {t.assignee_name && (
                   <span className="text-[10px] text-gray-400 hidden md:block">{t.assignee_name}</span>
                 )}
@@ -2043,6 +2117,13 @@ export default function DeliverablePanel({
         onClose={() => setEditItem(null)}
         defaultMode={editMode}
         onSaved={() => load(true)}
+      />
+
+      <CompleteOverdueDeliverableModal
+        open={!!overdueTargetDeliverable}
+        deliverable={overdueTargetDeliverable}
+        onClose={() => setOverdueTargetDeliverable(null)}
+        onConfirm={handleConfirmOverdueCompletion}
       />
     </div>
   )

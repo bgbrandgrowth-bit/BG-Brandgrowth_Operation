@@ -79,9 +79,32 @@ class ProdGroupTaskController extends Controller
             'order_index' => 'nullable|integer',
         ]);
 
+        $wasCompleted = in_array(strtolower((string) $task->status), ['done', 'completed'], true);
         $task->update($request->only('title', 'status', 'priority', 'assignee_id', 'due_date', 'order_index', 'description', 'type'));
+        $isCompletedNow = in_array(strtolower((string) $task->status), ['done', 'completed'], true);
 
-        $this->syncDeliverableStatusFromTasks((int) $task->prod_deliverable_id);
+        $deliverable = ProdDeliverable::find($task->prod_deliverable_id);
+        $oldDelivStatus = $deliverable?->status;
+
+        $this->syncDeliverableStatusFromTasks((int) $task->prod_deliverable_id, $task);
+
+        $deliverable = $deliverable?->fresh();
+        $delivStatusChanged = $deliverable && $oldDelivStatus !== $deliverable->status;
+
+        if ($isCompletedNow && !$wasCompleted && !$delivStatusChanged && $deliverable) {
+            $dueDateLabel = $task->due_date ? \Carbon\Carbon::parse($task->due_date)->toDateString() : ($deliverable->due_date ? $deliverable->due_date->toDateString() : '-');
+            $workStatus = ($task->due_date && now()->gt(\Carbon\Carbon::parse($task->due_date)->endOfDay())) ? 'Over Due' : 'On Time';
+            \App\Observers\ProdDeliverableObserver::sendDeliveryTelegramNotification(
+                deliverable: $deliverable,
+                toStatus: 'done',
+                fromStatus: null,
+                triggerTask: $task,
+                overrideTaskName: $task->title,
+                overrideStatusLabel: 'Done',
+                overrideCompleteDate: now()->toDateString(),
+                overrideWorkStatus: $workStatus
+            );
+        }
 
         return response()->json(['success' => true, 'data' => $task->fresh('assignee:id,name')]);
     }
@@ -103,19 +126,42 @@ class ProdGroupTaskController extends Controller
 
         $request->validate(['status' => 'required|in:pending,in_progress,in-progress,review,completed,done,cancelled']);
 
+        $wasCompleted = in_array(strtolower((string) $task->status), ['done', 'completed'], true);
         $task->update(['status' => $request->input('status')]);
+        $isCompletedNow = in_array(strtolower((string) $task->status), ['done', 'completed'], true);
 
-        $this->syncDeliverableStatusFromTasks((int) $task->prod_deliverable_id);
+        $deliverable = ProdDeliverable::find($task->prod_deliverable_id);
+        $oldDelivStatus = $deliverable?->status;
+
+        $this->syncDeliverableStatusFromTasks((int) $task->prod_deliverable_id, $task);
+
+        $deliverable = $deliverable?->fresh();
+        $delivStatusChanged = $deliverable && $oldDelivStatus !== $deliverable->status;
+
+        if ($isCompletedNow && !$wasCompleted && !$delivStatusChanged && $deliverable) {
+            $dueDateLabel = $task->due_date ? \Carbon\Carbon::parse($task->due_date)->toDateString() : ($deliverable->due_date ? $deliverable->due_date->toDateString() : '-');
+            $workStatus = ($task->due_date && now()->gt(\Carbon\Carbon::parse($task->due_date)->endOfDay())) ? 'Over Due' : 'On Time';
+            \App\Observers\ProdDeliverableObserver::sendDeliveryTelegramNotification(
+                deliverable: $deliverable,
+                toStatus: 'done',
+                fromStatus: null,
+                triggerTask: $task,
+                overrideTaskName: $task->title,
+                overrideStatusLabel: 'Done',
+                overrideCompleteDate: now()->toDateString(),
+                overrideWorkStatus: $workStatus
+            );
+        }
 
         return response()->json(['success' => true, 'data' => $task]);
     }
 
-    private function syncDeliverableStatusFromTasks(int $deliverableId): void
+    private function syncDeliverableStatusFromTasks(int $deliverableId, ?ProdTask $triggerTask = null): void
     {
         $deliverable = ProdDeliverable::find($deliverableId);
         if (!$deliverable) {
             return;
         }
-        $deliverable->syncStatusFromTasks();
+        $deliverable->syncStatusFromTasks(null, $triggerTask);
     }
 }

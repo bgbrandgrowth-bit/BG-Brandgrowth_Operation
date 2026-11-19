@@ -4,8 +4,9 @@ import React, { useState, useCallback } from "react"
 import {
   Eye, Sparkles, Calendar, ThumbsUp, RotateCcw,
   ChevronRight, ChevronLeft, X, CheckCircle2, FolderKanban, Loader2, Plus, Send,
-  Clapperboard, FileText, Film, MapPin, ChevronDown, ChevronUp, Coins, Check,
+  Clapperboard, FileText, Film, MapPin, ChevronDown, ChevronUp, Coins, Check, Trash2,
 } from "lucide-react"
+import { appConfirm } from "@/lib/app-dialog"
 import { ScriptEditor } from "@/components/work/ScriptEditor"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -29,6 +30,8 @@ interface PortalRequestItem {
   description: string | null
   service_id: number | null
   service_name: string | null
+  service_type?: string | null
+  service_category?: string | null
   contract_title: string | null
   invoice_number: string | null
   invoice_status: string | null
@@ -527,7 +530,7 @@ function CustomDatePicker({ value, onChange, minDate, reservedDates }: CustomDat
 }
 
 function NewRequestDialog({
-  open, onClose, onDone, allServices, allowedServiceIds, preferredContractId, preferredDueDate, creditCosts, editingRequest,
+  open, onClose, onDone, allServices, allowedServiceIds, preferredContractId, preferredDueDate, creditCosts, editingRequest, onDeleteRequest,
 }: {
   open: boolean; onClose: () => void; onDone: () => void
   allServices: { id: number; name: string; category: string }[]
@@ -536,6 +539,7 @@ function NewRequestDialog({
   preferredDueDate?: string | null
   creditCosts: Record<number, number>
   editingRequest?: PortalRequestItem | null
+  onDeleteRequest?: (req: PortalRequestItem) => void
 }) {
   const { pushNotification, contracts } = useClientPortal()
   const SINGLE_ROUTE = "__single__"
@@ -1261,7 +1265,34 @@ function NewRequestDialog({
 
             {/* ── Footer ── */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "12px 20px", borderTop: `1px solid ${P.border}`, background: P.surface, flexShrink: 0 }}>
-              <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {editingRequest && onDeleteRequest && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={async () => {
+                      onClose()
+                      await onDeleteRequest(editingRequest)
+                    }}
+                    style={{
+                      fontSize: 12,
+                      borderRadius: 8,
+                      color: "#dc2626",
+                      borderColor: "rgba(239,68,68,0.25)",
+                      background: "rgba(239,68,68,0.06)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      height: 32,
+                      paddingLeft: 12,
+                      paddingRight: 12,
+                    }}
+                  >
+                    <Trash2 style={{ width: 13, height: 13 }} />
+                    Delete Request
+                  </Button>
+                )}
                 {submitMode === "contract" && (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: "rgba(16,185,129,0.1)", color: "#047857", border: "1px solid rgba(16,185,129,0.25)" }}>
                     Contract Mode
@@ -1644,11 +1675,12 @@ function ProjectCard({ project, onReview }: { project: PortalProject; onReview: 
   )
 }
 export default function ProjectsPage() {
-  const { projects, contracts, refreshAll, client } = useClientPortal()
+  const { projects, contracts, refreshAll, client, pushNotification } = useClientPortal()
   const [respondTask, setRespondTask] = useState<PortalTask | null>(null)
   const [respondOpen, setRespondOpen] = useState(false)
   const [reqOpen, setReqOpen]         = useState(false)
   const [editingRequest, setEditingRequest] = useState<PortalRequestItem | null>(null)
+  const [deletingRequestId, setDeletingRequestId] = useState<number | null>(null)
   const [preferredContractId, setPreferredContractId] = useState<number | null>(null)
   const [preferredDueDate, setPreferredDueDate] = useState<string | null>(null)
   const [workspaceContractId, setWorkspaceContractId] = useState<number | null>(null)
@@ -1782,6 +1814,36 @@ export default function ProjectsPage() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => { loadRequests() }, [loadRequests])
+
+  const handleDeleteRequest = useCallback(async (req: PortalRequestItem) => {
+    const title = req.title?.trim() || "Untitled request"
+    const confirmed = await appConfirm({
+      title: "Delete Request",
+      message: `Are you sure you want to delete "${title}"? This action will permanently remove the request and release any reserved credits.`,
+      confirmText: "Delete",
+      cancelText: "Cancel",
+    })
+    if (!confirmed) return
+
+    setDeletingRequestId(req.id)
+    try {
+      const res = await portalApi.deleteRequest(req.id)
+      if (res && res.success === false) {
+        throw new Error(res.message || "Failed to delete request")
+      }
+      pushNotification({
+        type: "request",
+        title: "Request deleted",
+        body: `"${title}" has been deleted.`,
+      })
+      await loadRequests()
+      refreshAll()
+    } catch (err: any) {
+      alert(err?.message || "Failed to delete request. It may have already been processed.")
+    } finally {
+      setDeletingRequestId(null)
+    }
+  }, [loadRequests, refreshAll, pushNotification])
 
   // ── Credit wallet state ──────────────────────────────────────────────────
   const [wallet,         setWallet]         = useState<ContractWallet[]>([])
@@ -2078,7 +2140,7 @@ export default function ProjectsPage() {
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ background: P.purpleFaint, borderBottom: `1px solid ${P.border}` }}>
-                {["Request", "Type", "Priority", "Due Date", "Contract", "Invoice", "Status", "Script", "Submitted"].map((h, i) => (
+                {["Request", "Type", "Priority", "Due Date", "Contract", "Invoice", "Status", "Actions", "Submitted"].map((h, i) => (
                   <th key={h}
                     style={{ padding: "10px 16px", textAlign: "left", fontSize: 10, fontWeight: 700, color: P.fgFaint, letterSpacing: "0.08em", textTransform: "uppercase" }}
                     className={i >= 3 ? "hidden lg:table-cell" : i === 1 || i === 2 ? "hidden sm:table-cell" : ""}
@@ -2112,13 +2174,88 @@ export default function ProjectsPage() {
                         )}
                       </div>
                       {req.service_name && (
-                        <p style={{ fontSize: 11, color: P.purple, marginTop: 2, fontWeight: 500 }}>{req.service_name}</p>
+                        <p style={{ fontSize: 11, color: P.purple, marginTop: 2, fontWeight: 500, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          <span>{req.service_name}</span>
+                          {req.service_type && (
+                            <span style={{ fontSize: 10, color: P.fgDim, background: "rgba(15,23,42,0.06)", padding: "1px 6px", borderRadius: 4 }}>
+                              {req.service_type}
+                            </span>
+                          )}
+                        </p>
                       )}
                       {req.description && (
                         <p style={{ fontSize: 11, color: P.fgDim, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>
                           {req.description}
                         </p>
                       )}
+                      <div className="lg:hidden mt-2.5 flex items-center gap-2 flex-wrap">
+                        {(req.notes || req.converted_deliverable_id) && (
+                          <button
+                            type="button"
+                            onClick={() => openRequestNote(req)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                              background: req.notes ? "rgba(29,78,216,0.06)" : "rgba(16,185,129,0.07)",
+                              border: `1px solid ${req.notes ? "rgba(29,78,216,0.18)" : "rgba(16,185,129,0.22)"}`,
+                              borderRadius: 6,
+                              padding: "3px 8px",
+                              cursor: "pointer",
+                              fontSize: 10,
+                              fontWeight: 600,
+                              color: req.notes ? P.purple : "#059669",
+                            }}
+                          >
+                            {req.notes ? (req.converted_deliverable_id ? "Edit Script" : "View Script") : "Add Script"}
+                          </button>
+                        )}
+                        {normalizedReq === "submitted" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => { setEditingRequest(req); setReqOpen(true) }}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                background: "rgba(29,78,216,0.06)",
+                                border: "1px solid rgba(29,78,216,0.18)",
+                                borderRadius: 6,
+                                padding: "3px 8px",
+                                cursor: "pointer",
+                                fontSize: 10,
+                                fontWeight: 600,
+                                color: P.purple,
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingRequestId === req.id}
+                              onClick={() => handleDeleteRequest(req)}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                background: "rgba(239,68,68,0.06)",
+                                border: "1px solid rgba(239,68,68,0.2)",
+                                borderRadius: 6,
+                                padding: "3px 8px",
+                                cursor: deletingRequestId === req.id ? "not-allowed" : "pointer",
+                                fontSize: 10,
+                                fontWeight: 600,
+                                color: "#dc2626",
+                                opacity: deletingRequestId === req.id ? 0.6 : 1,
+                              }}
+                            >
+                              {deletingRequestId === req.id ? <Loader2 style={{ width: 10, height: 10 }} className="animate-spin" /> : <Trash2 style={{ width: 10, height: 10 }} />}
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                     <td style={{ padding: "12px 16px" }} className="hidden sm:table-cell">
                       <span style={{ fontSize: 11, color: P.fgDim, textTransform: "capitalize" }}>
@@ -2203,30 +2340,61 @@ export default function ProjectsPage() {
                         })() : null}
 
                         {normalizedReq === "submitted" && (
-                          <button
-                            type="button"
-                            onClick={() => { setEditingRequest(req); setReqOpen(true) }}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 6,
-                              background: "rgba(29,78,216,0.06)",
-                              border: "1px solid rgba(29,78,216,0.18)",
-                              borderRadius: 8,
-                              padding: "5px 10px",
-                              cursor: "pointer",
-                              whiteSpace: "nowrap",
-                              transition: "opacity 0.15s",
-                            }}
-                            title="Edit Request"
-                            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.72" }}
-                            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "1" }}
-                          >
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={P.purple} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/>
-                            </svg>
-                            <span style={{ fontSize: 11, fontWeight: 600, color: P.purple }}>Edit Request</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => { setEditingRequest(req); setReqOpen(true) }}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                background: "rgba(29,78,216,0.06)",
+                                border: "1px solid rgba(29,78,216,0.18)",
+                                borderRadius: 8,
+                                padding: "5px 10px",
+                                cursor: "pointer",
+                                whiteSpace: "nowrap",
+                                transition: "opacity 0.15s",
+                              }}
+                              title="Edit Request"
+                              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.72" }}
+                              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "1" }}
+                            >
+                              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={P.purple} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/>
+                              </svg>
+                              <span style={{ fontSize: 11, fontWeight: 600, color: P.purple }}>Edit Request</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={deletingRequestId === req.id}
+                              onClick={() => handleDeleteRequest(req)}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                background: "rgba(239,68,68,0.06)",
+                                border: "1px solid rgba(239,68,68,0.2)",
+                                borderRadius: 8,
+                                padding: "5px 10px",
+                                cursor: deletingRequestId === req.id ? "not-allowed" : "pointer",
+                                whiteSpace: "nowrap",
+                                transition: "opacity 0.15s",
+                                opacity: deletingRequestId === req.id ? 0.6 : 1,
+                              }}
+                              title="Delete Request"
+                              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.72" }}
+                              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "1" }}
+                            >
+                              {deletingRequestId === req.id ? (
+                                <Loader2 style={{ width: 11, height: 11, color: "#dc2626" }} className="animate-spin" />
+                              ) : (
+                                <Trash2 style={{ width: 11, height: 11, color: "#dc2626" }} />
+                              )}
+                              <span style={{ fontSize: 11, fontWeight: 600, color: "#dc2626" }}>Delete</span>
+                            </button>
+                          </>
                         )}
 
                         {!(req.notes || req.converted_deliverable_id) && normalizedReq !== "submitted" && (
@@ -2481,6 +2649,7 @@ export default function ProjectsPage() {
         preferredDueDate={preferredDueDate}
         creditCosts={creditCosts}
         editingRequest={editingRequest}
+        onDeleteRequest={handleDeleteRequest}
       />
 
       {/* ── Script Editor Overlay (Notepad++ style, same as my-work) ── */}

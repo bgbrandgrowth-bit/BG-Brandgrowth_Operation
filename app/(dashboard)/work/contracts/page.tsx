@@ -41,6 +41,7 @@ import { creditCatalogueApi, contractCreditApi, type CreditCatalogueItem, type C
 import { normalizeDeliverableStatus, normalizeTaskStatus } from "@/lib/work-status"
 import AddDeliverableDialog from "@/components/work/AddDeliverableDialog"
 import ContractsOverviewDashboard from "@/components/work/ContractsOverviewDashboard"
+import CompleteOverdueDeliverableModal from "@/components/work/CompleteOverdueDeliverableModal"
 
 // ─── Constants & Helpers ─────────────────────────────────────────────────────
 
@@ -462,6 +463,7 @@ function DeliverableRow({
   const [expanded, setExpanded] = useState(true)
   const [adding, setAdding]     = useState(false)
   const [saving, setSaving]     = useState(false)
+  const [showOverdueModal, setShowOverdueModal] = useState(false)
   // Normalize: ensure t.assignees is always populated from assignee_id/name if backend omits it
   const normalizeTasks = (tasks: ProdTask[]) => tasks.map(t => ({
     ...t,
@@ -575,10 +577,27 @@ function DeliverableRow({
   const firstNote = deliverable.notes?.split("\n")[0] ?? ""
 
   const handleDeliverableStatus = async (status: string) => {
+    const isPastDue = deliverable.due_date && new Date(deliverable.due_date).getTime() < new Date().setHours(0,0,0,0) && deliverable.status !== "done" && deliverable.status !== "cancelled"
+    const allTasksDone = activeTasks.length > 0 && activeTasks.every(t => normalizeTaskStatus(t.status) === "completed")
+    if ((status === "done" || status === "completed") && isPastDue && !allTasksDone) {
+      setShowOverdueModal(true)
+      return
+    }
     // Optimistic update
     onDeliverableStatusChange?.(status)
     try {
       await productionApi.updateDeliverable(deliverable.id, { status: status as any })
+    } catch {
+      onDeliverableStatusChange?.(deliverable.status) // rollback
+    }
+  }
+
+  const handleCompleteOverdue = async (reason: string) => {
+    onDeliverableStatusChange?.("done")
+    try {
+      await productionApi.updateDeliverable(deliverable.id, { status: "done" as any, overdue_reason: reason } as any)
+      setShowOverdueModal(false)
+      onDeliverableChanged()
     } catch {
       onDeliverableStatusChange?.(deliverable.status) // rollback
     }
@@ -829,6 +848,14 @@ function DeliverableRow({
             <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-red-50 text-red-500 font-semibold ring-1 ring-red-200 flex-shrink-0">
               <Zap className="w-2.5 h-2.5" />
               Extra{deliverable.extra_charge ? ` +$${Number(deliverable.extra_charge).toFixed(0)}` : ""}
+            </span>
+          )}
+          {(deliverable.is_completed_late || (deliverable.status === "done" && deliverable.overdue_reason)) && (
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 flex-shrink-0"
+              title={deliverable.overdue_reason ? `Completed late: ${deliverable.overdue_reason}` : "Completed after original due date"}
+            >
+              Completed Late
             </span>
           )}
 
@@ -1409,6 +1436,13 @@ function DeliverableRow({
           </div>
         </DialogContent>
       </Dialog>
+
+      <CompleteOverdueDeliverableModal
+        open={showOverdueModal}
+        deliverable={deliverable}
+        onClose={() => setShowOverdueModal(false)}
+        onConfirm={handleCompleteOverdue}
+      />
     </div>
   )
 }
@@ -1433,6 +1467,7 @@ function DeliverableDetailPanel({
   const [addingTask,   setAddingTask]   = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState("")
   const [savingTask,   setSavingTask]   = useState(false)
+  const [showOverdueModal, setShowOverdueModal] = useState(false)
 
   useEffect(() => {
     setStatus(deliverable.status)
@@ -1443,6 +1478,11 @@ function DeliverableDetailPanel({
   }, [deliverable.id])
 
   const handleStatusChange = async (s: string) => {
+    const isPastDue = deliverable.due_date && new Date(deliverable.due_date).getTime() < new Date().setHours(0,0,0,0) && deliverable.status !== "done" && deliverable.status !== "cancelled"
+    if ((s === "done" || s === "completed") && isPastDue) {
+      setShowOverdueModal(true)
+      return
+    }
     setStatus(s as DeliverableStatus)
     onDeliverableStatusChange?.(s)
     try {
@@ -1556,6 +1596,14 @@ function DeliverableDetailPanel({
                 <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-red-50 text-red-500 font-semibold ring-1 ring-red-200">
                   <Zap className="w-2.5 h-2.5" />
                   Extra{deliverable.extra_charge ? ` +$${Number(deliverable.extra_charge).toFixed(0)}` : ""}
+                </span>
+              )}
+              {(deliverable.is_completed_late || (status === "done" && deliverable.overdue_reason)) && (
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300"
+                  title={deliverable.overdue_reason ? `Completed late: ${deliverable.overdue_reason}` : "Completed after original due date"}
+                >
+                  Completed Late
                 </span>
               )}
             </div>
@@ -1812,6 +1860,23 @@ function DeliverableDetailPanel({
 
         </div>
       </div>
+
+      <CompleteOverdueDeliverableModal
+        open={showOverdueModal}
+        deliverable={deliverable}
+        onClose={() => setShowOverdueModal(false)}
+        onConfirm={async (reason) => {
+          setStatus("done")
+          onDeliverableStatusChange?.("done")
+          try {
+            await productionApi.updateDeliverable(deliverable.id, { status: "done" as any, overdue_reason: reason } as any)
+            setShowOverdueModal(false)
+          } catch {
+            setStatus(deliverable.status)
+            onDeliverableStatusChange?.(deliverable.status)
+          }
+        }}
+      />
     </>
   )
 }
@@ -2467,8 +2532,16 @@ function InboxPanel({ items, bundles, loading, onRefresh, onDeliverableCreated, 
                     {item.type?item.type[0].toUpperCase():"?"}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-800 leading-tight">{item.title}</p>
-                    {item.service_name && <p className="text-[11px] text-violet-600 font-medium mt-0.5">{item.service_name}</p>}
+                    {item.service_name && (
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span className="text-[11px] text-violet-600 font-medium">{item.service_name}</span>
+                        {item.service_type && (
+                          <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
+                            {item.service_type}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p className="text-xs text-gray-400 truncate mt-0.5">{item.client_name}</p>
                   </div>
                   <span className="text-[10px] text-gray-400 flex-shrink-0">{fmtDate(item.created_at)}</span>

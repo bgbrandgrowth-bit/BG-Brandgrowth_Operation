@@ -9,7 +9,7 @@ const COMPANY_NAME = "Brand Growth Digital Marketing"
 const REPORT_DEPARTMENT = "Finance Division"
 const to2 = (n: number) => String(n).padStart(2, "0")
 const fmtDate = (d: string | null) =>
-  d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"
+  d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""
 
 export interface ExportExpensesPdfParams {
   filterMonth: string
@@ -184,9 +184,10 @@ export async function generateExpensesPdfBlob({
       borderTopWidth: 0.5, borderTopColor: C.sl200,
     },
     colTxt: { fontSize: 6, fontFamily: KHMER_PDF_FONT, fontWeight: "bold", color: C.sl600 },
-    dataRow:    { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 13 },
-    dataRowAlt: { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 13, backgroundColor: C.sl50 },
+    dataRow:    { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 13, alignItems: "flex-start" },
+    dataRowAlt: { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 13, backgroundColor: C.sl50, alignItems: "flex-start" },
     cell:      { fontSize: 7.5, color: C.sl600, fontFamily: KHMER_PDF_FONT },
+    cellDesc:  { fontSize: 7, lineHeight: 1.35, color: C.sl700, fontFamily: KHMER_PDF_FONT, paddingRight: 6 },
     cellBold:  { fontSize: 7.5, fontFamily: KHMER_PDF_FONT, fontWeight: "bold", color: C.sl900 },
     cellAmt:   { fontSize: 7.5, fontFamily: KHMER_PDF_FONT, fontWeight: "bold", color: C.brand },
     cellGreen: { fontSize: 7.5, fontFamily: KHMER_PDF_FONT, fontWeight: "bold", color: C.green },
@@ -212,6 +213,35 @@ export async function generateExpensesPdfBlob({
     },
     footerTxt: { fontSize: 6.5, color: C.sl400, fontFamily: KHMER_PDF_FONT },
   })
+
+  const cleanText = (val?: string | null) => {
+    if (!val) return ""
+    const trimmed = String(val).trim()
+    return (trimmed === "—" || trimmed === "-") ? "" : trimmed
+  }
+
+  const cleanDesc = (val?: string | null) => {
+    if (!val) return ""
+    const trimmed = String(val).trim()
+    if (trimmed === "Operational expense" || trimmed === "Salary payment" || trimmed === "—" || trimmed === "-") {
+      return ""
+    }
+    return trimmed
+  }
+
+  const fmtMethod = (val?: string | null) => {
+    if (!val) return ""
+    const clean = String(val).replace(/[_-]/g, " ").trim()
+    if (!clean || clean === "—" || clean === "-") return ""
+    return clean.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ")
+  }
+
+  const fmtStatus = (val?: string | null) => {
+    if (!val) return ""
+    const clean = String(val).trim().toLowerCase()
+    if (!clean || clean === "—" || clean === "-") return ""
+    return clean.charAt(0).toUpperCase() + clean.slice(1)
+  }
 
   const statusCell = (s: string) =>
     s === "approved" ? S.cellGreen : s === "rejected" ? S.cellRed : S.cellAmber
@@ -324,23 +354,29 @@ export async function generateExpensesPdfBlob({
                         <Text style={S.deptName}>{dept} · {items.length} staff</Text>
                       </View>
                       <View style={S.colHead}>
-                        <Text style={[S.colTxt, { width: "12%" }]}>Date</Text>
-                        <Text style={[S.colTxt, { width: "30%" }]}>Staff Name</Text>
-                        <Text style={[S.colTxt, { width: "20%" }]}>Position</Text>
-                        <Text style={[S.colTxt, { width: "16%" }]}>Remark</Text>
-                        <Text style={[S.colTxt, { width: "12%" }]}>Status</Text>
-                        <Text style={[S.colTxt, { width: "10%", textAlign: "right" }]}>Amount</Text>
+                        <Text style={[S.colTxt, { width: "9%" }]}>Date</Text>
+                        <Text style={[S.colTxt, { width: "22%" }]}>Staff Name</Text>
+                        <Text style={[S.colTxt, { width: "16%" }]}>Position</Text>
+                        <Text style={[S.colTxt, { width: "32%" }]}>Description</Text>
+                        <Text style={[S.colTxt, { width: "10%" }]}>Status</Text>
+                        <Text style={[S.colTxt, { width: "11%", textAlign: "right" }]}>Amount</Text>
                       </View>
-                      {items.map((item, idx) => (
-                        <View key={item.id} style={idx % 2 === 0 ? S.dataRow : S.dataRowAlt}>
-                          <Text style={[S.cell,     { width: "12%" }]}>{fmtDate(item.expense_date||null)}</Text>
-                          <Text style={[S.cellBold, { width: "30%" }]}>{item.title || "—"}</Text>
-                          <Text style={[S.cell,     { width: "20%" }]}>{item.notes || "—"}</Text>
-                          <Text style={[S.cell,     { width: "16%" }]}>{item.description || "—"}</Text>
-                          <Text style={[statusCell(item.approval_status), { width: "12%" }]}>{item.approval_status || "pending"}</Text>
-                          <Text style={[S.cellAmt,  { width: "10%", textAlign: "right" }]}>{formatCurrency(Number(item.amount))}</Text>
-                        </View>
-                      ))}
+                      {items.map((item, idx) => {
+                        const desc = cleanDesc(item.description)
+                        const staffName = cleanText(item.title)
+                        const position = cleanText(item.notes)
+                        const status = fmtStatus(item.approval_status)
+                        return (
+                          <View key={item.id} style={idx % 2 === 0 ? S.dataRow : S.dataRowAlt} wrap={false}>
+                            <Text style={[S.cell,     { width: "9%" }]}>{fmtDate(item.expense_date || null)}</Text>
+                            <Text style={[S.cellBold, { width: "22%" }]}>{staffName}</Text>
+                            <Text style={[S.cell,     { width: "16%" }]}>{position}</Text>
+                            <Text style={[S.cellDesc, { width: "32%" }]}>{desc}</Text>
+                            <Text style={[statusCell(item.approval_status || "pending"), { width: "10%" }]}>{status}</Text>
+                            <Text style={[S.cellAmt,  { width: "11%", textAlign: "right" }]}>{formatCurrency(Number(item.amount))}</Text>
+                          </View>
+                        )
+                      })}
                     </View>
                   ))}
                 </View>
@@ -363,26 +399,37 @@ export async function generateExpensesPdfBlob({
                   </View>
                 </View>
                 <View style={S.colHead}>
-                  <Text style={[S.colTxt, { width: "13%" }]}>Date</Text>
-                  <Text style={[S.colTxt, { width: "25%" }]}>Title / Service</Text>
-                  <Text style={[S.colTxt, { width: "17%" }]}>Vendor</Text>
-                  <Text style={[S.colTxt, { width: "13%" }]}>Method</Text>
-                  <Text style={[S.colTxt, { width: "12%" }]}>Approval</Text>
-                  <Text style={[S.colTxt, { width: "8%"  }]}>Paid</Text>
-                  <Text style={[S.colTxt, { width: "12%", textAlign: "right" }]}>Amount</Text>
+                  <Text style={[S.colTxt, { width: "9%" }]}>Date</Text>
+                  <Text style={[S.colTxt, { width: "15%" }]}>Title / Service</Text>
+                  <Text style={[S.colTxt, { width: "34%" }]}>Description</Text>
+                  <Text style={[S.colTxt, { width: "10%" }]}>Vendor</Text>
+                  <Text style={[S.colTxt, { width: "9%" }]}>Method</Text>
+                  <Text style={[S.colTxt, { width: "8%" }]}>Approval</Text>
+                  <Text style={[S.colTxt, { width: "5%" }]}>Paid</Text>
+                  <Text style={[S.colTxt, { width: "10%", textAlign: "right" }]}>Amount</Text>
                 </View>
-                {group.items.map((item) => {
+                {group.items.map((item, idx) => {
                   const r = rlu.get(item.id)
-                  if (!r) return null
+                  const desc = cleanDesc(item.description || (r?.description !== "Operational expense" && r?.description !== "Salary payment" ? r?.description : ""))
+                  const title = cleanText(r?.positionOrService || item.title)
+                  const vendor = cleanText(r?.vendor || item.vendor_name)
+                  const method = fmtMethod(r?.paymentMethod || item.payment_method)
+                  const approvalRaw = r?.approval || item.approval_status
+                  const approval = fmtStatus(approvalRaw)
+                  const paidRaw = r?.paid || item.paid_status
+                  const paid = fmtStatus(paidRaw)
+                  const amount = Number(item.amount || r?.total || 0)
+
                   return (
-                    <View key={item.id} style={S.dataRow}>
-                      <Text style={[S.cell,     { width: "13%" }]}>{fmtDate(r.date||null)}</Text>
-                      <Text style={[S.cellBold, { width: "25%" }]}>{r.positionOrService}</Text>
-                      <Text style={[S.cell,     { width: "17%" }]}>{r.vendor || "—"}</Text>
-                      <Text style={[S.cell,     { width: "13%" }]}>{r.paymentMethod || "—"}</Text>
-                      <Text style={[statusCell(r.approval || "pending"), { width: "12%" }]}>{r.approval || "pending"}</Text>
-                      <Text style={[paidCell(r.paid || "unpaid"),       { width: "8%"  }]}>{r.paid || "—"}</Text>
-                      <Text style={[S.cellAmt,  { width: "12%", textAlign: "right" }]}>{formatCurrency(Number(r.total || 0))}</Text>
+                    <View key={item.id} style={idx % 2 === 0 ? S.dataRow : S.dataRowAlt} wrap={false}>
+                      <Text style={[S.cell,     { width: "9%" }]}>{fmtDate(r?.date || item.expense_date || null)}</Text>
+                      <Text style={[S.cellBold, { width: "15%" }]}>{title}</Text>
+                      <Text style={[S.cellDesc, { width: "34%" }]}>{desc}</Text>
+                      <Text style={[S.cell,     { width: "10%" }]}>{vendor}</Text>
+                      <Text style={[S.cell,     { width: "9%" }]}>{method}</Text>
+                      <Text style={[statusCell(approvalRaw || "pending"), { width: "8%" }]}>{approval}</Text>
+                      <Text style={[paidCell(paidRaw || "unpaid"),       { width: "5%" }]}>{paid}</Text>
+                      <Text style={[S.cellAmt,  { width: "10%", textAlign: "right" }]}>{formatCurrency(amount)}</Text>
                     </View>
                   )
                 })}

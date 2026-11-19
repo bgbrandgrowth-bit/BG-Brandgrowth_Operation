@@ -333,8 +333,12 @@ class MonthlyOpsReportController extends Controller
             },
             'tasks.assignee:id,name',
             'tasks.assignees:id,name',
-            'contract:id,crm_client_id,client_name',
+            'contract:id,crm_client_id,client_name,service_id,package_id',
             'contract.client:id,company_name',
+            'contract.serviceModel:id,name,category',
+            'template:id,name,category',
+            'service:id,name,category',
+            'inboxItems.service:id,name,category',
         ]);
 
         // Filter by Creation Date (created_at or request_date >= selected date)
@@ -360,7 +364,7 @@ class MonthlyOpsReportController extends Controller
                       });
                 });
             } elseif (count($parts) === 2) {
-                // Month filter fallback (YYYY-MM)
+                // Month filter (YYYY-MM) -> strictly match due_date; only fallback if due_date is null
                 $y = (int) $parts[0];
                 $m = (int) $parts[1];
                 $monthStr = sprintf('%04d-%02d', $y, $m);
@@ -372,11 +376,11 @@ class MonthlyOpsReportController extends Controller
                     })
                     ->orWhere(function ($fallbackQ) use ($y, $m, $monthStr) {
                         $fallbackQ->whereNull('due_date')
-                                  ->where(function ($subQ) use ($y, $m, $monthStr) {
-                                      $subQ->whereYear('request_date', $y)->whereMonth('request_date', $m)
-                                           ->orWhereHas('period', function ($pq) use ($monthStr) {
-                                               $pq->where('period_month', $monthStr);
-                                           });
+                                  ->where(function ($subFq) use ($y, $m, $monthStr) {
+                                      $subFq->whereYear('request_date', $y)->whereMonth('request_date', $m)
+                                            ->orWhereHas('period', function ($pq) use ($monthStr) {
+                                                $pq->where('period_month', $monthStr);
+                                            });
                                   });
                     });
                 });
@@ -390,7 +394,7 @@ class MonthlyOpsReportController extends Controller
                     $cid = (int) $customerId;
                     $q->whereHas('contract', function ($cq) use ($cid) {
                         $cq->where('crm_client_id', $cid);
-                    })->orWhere('requested_by_user_id', $cid);
+                    });
                 } else {
                     $q->whereHas('contract', function ($cq) use ($customerId) {
                         $cq->where('client_name', 'like', "%{$customerId}%")
@@ -400,17 +404,6 @@ class MonthlyOpsReportController extends Controller
                     });
                 }
             });
-        }
-
-        // Filter by Type
-        if ($type && $type !== 'all') {
-            if ($type === 'unspecified') {
-                $baseQuery->where(function ($q) {
-                    $q->whereNull('type')->orWhere('type', '')->orWhere('type', 'unspecified');
-                });
-            } else {
-                $baseQuery->where('type', $type);
-            }
         }
 
         // Filter by Team Member / Deliverable Assignee
@@ -463,9 +456,20 @@ class MonthlyOpsReportController extends Controller
 
         $allDeliverables = $baseQuery->get();
 
+        // Filter by Category / Deliverable Type (Authoritatively resolved from Service/Inbox/Template/Contract)
+        if ($type && $type !== 'all') {
+            $allDeliverables = $allDeliverables->filter(function ($d) use ($type) {
+                $cat = $d->resolveCategory();
+                if ($type === 'unspecified') {
+                    return empty($cat) || $cat === 'Unspecified' || empty($d->type) || $d->type === 'unspecified';
+                }
+                return strcasecmp($cat, $type) === 0 || strcasecmp($d->type ?? '', $type) === 0;
+            });
+        }
+
         // Resolve start/end bounds for Trend Chart generation (Max 12-month window for instant speed)
         $now = Carbon::now();
-        $start = $now->copy()->subMonths(11)->startOfMonth();
+        $start = $now->copy()->startOfMonth()->subMonthsNoOverflow(11);
         $end = $now->copy()->endOfMonth();
 
         if ($dueDate && $dueDate !== '') {
@@ -639,7 +643,11 @@ class MonthlyOpsReportController extends Controller
                 } elseif ($status === 'completed') {
                     return in_array($dStatus, ['done', 'completed']);
                 } elseif ($status === 'in_progress') {
-                    return in_array($dStatus, ['in_progress', 'review']);
+                    return in_array($dStatus, ['in_progress', 'review']) && !$isOverdue;
+                } elseif ($status === 'pending') {
+                    return !in_array($dStatus, ['done', 'completed', 'cancelled', 'in_progress', 'review']) && !$isOverdue;
+                } elseif ($status === 'cancelled') {
+                    return $dStatus === 'cancelled';
                 } else {
                     return $dStatus === $status;
                 }
@@ -659,6 +667,10 @@ class MonthlyOpsReportController extends Controller
                 $displayStatus = 'completed';
             } elseif (in_array($dStatus, ['in_progress', 'review'])) {
                 $displayStatus = 'in_progress';
+            } elseif ($dStatus === 'cancelled') {
+                $displayStatus = 'cancelled';
+            } else {
+                $displayStatus = 'pending';
             }
 
             // Days remaining calculation
@@ -715,10 +727,14 @@ class MonthlyOpsReportController extends Controller
                 }
             }
 
+            $cat = $d->resolveCategory();
+
             return [
                 'id'                 => $d->id,
                 'name'               => $d->name,
-                'type'               => $d->type,
+                'type'               => $cat,
+                'category'           => $cat,
+                'raw_type'           => $d->type,
                 'crm_client_id'      => $d->contract?->crm_client_id,
                 'customer_name'      => $d->contract?->client?->company_name ?? $d->contract?->client_name ?? 'Internal / Others',
                 'request_date'       => $d->request_date?->format('Y-m-d'),
@@ -735,8 +751,20 @@ class MonthlyOpsReportController extends Controller
         // Customers list for dropdown filter
         $customers = CrmClient::select('id', 'company_name')->orderBy('company_name')->get();
 
-        // Unique types list for dropdown filter
-        $types = ProdDeliverable::whereNotNull('type')->where('type', '<>', '')->distinct()->pluck('type')->sort()->values()->all();
+        // Categories / Deliverable types list for dropdown filter
+        $standardCategories = [
+            'Content Strategy & Planning',
+            'Design Production',
+            'Digital Marketing',
+            'Performance Marketing',
+            'Photo Shooting',
+            'Printing & Packaging',
+            'Social Media Management',
+            'Video Production',
+            'Website & Tech',
+        ];
+        $currentCategories = $allDeliverables->map(fn($d) => $d->resolveCategory())->filter()->unique()->values()->all();
+        $types = collect(array_merge($standardCategories, $currentCategories))->unique()->sort()->values()->all();
 
         // Users / Team members list for dropdown filter
         $users = User::select('id', 'name', 'avatar', 'department', 'position')
@@ -750,9 +778,10 @@ class MonthlyOpsReportController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'customers' => $customers->map(fn($c) => ['id' => $c->id, 'name' => $c->company_name]),
-                'types'     => $types,
-                'users'     => $users->map(fn($u) => [
+                'customers'  => $customers->map(fn($c) => ['id' => $c->id, 'name' => $c->company_name]),
+                'types'      => $types,
+                'categories' => $types,
+                'users'      => $users->map(fn($u) => [
                     'id'         => $u->id,
                     'name'       => $u->name,
                     'department' => $u->department,

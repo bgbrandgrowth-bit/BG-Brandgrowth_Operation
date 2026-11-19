@@ -27,6 +27,7 @@ import {
   PieChart as PieChartIcon,
   BarChart3
 } from "lucide-react";
+import { TaskIdBadge } from "@/components/work/TaskIdBadge";
 import { Button } from "@/components/ui/button";
 import {
   AreaChart,
@@ -541,7 +542,10 @@ function TaskExecutionReport({ data }: { data: OperationsData }) {
              {tasks && tasks.length > 0 ? tasks.map(task => (
                <tr key={task.id} className="hover:bg-slate-50/50 transition-colors">
                  <td className="px-6 py-4">
-                   <div className="font-semibold text-slate-800">{task.title}</div>
+                   <div className="flex items-center gap-2 min-w-0">
+                     <TaskIdBadge id={task.id} taskCode={(task as any).task_code} size="xs" />
+                     <div className="font-semibold text-slate-800 truncate">{task.title}</div>
+                   </div>
                    <div className="text-xs text-rose-500 mt-0.5 font-medium">Due: {task.due_date}</div>
                  </td>
                  <td className="px-6 py-4 text-slate-600">{task.deliverable}</td>
@@ -1248,9 +1252,10 @@ function DailyTodoReport({ data }: { data: OperationsData }) {
              {tasks && tasks.length > 0 ? tasks.map(task => (
                <tr key={task.id} className="hover:bg-slate-50/50 transition-colors">
                  <td className="px-6 py-4">
-                   <div className="font-semibold text-slate-800 flex items-center gap-2">
-                       <CheckCircle2 className="w-4 h-4 text-slate-300" />
-                       {task.title}
+                   <div className="font-semibold text-slate-800 flex items-center gap-2 min-w-0">
+                       <CheckCircle2 className="w-4 h-4 text-slate-300 shrink-0" />
+                       <TaskIdBadge id={task.id} taskCode={(task as any).task_code} size="xs" />
+                       <span className="truncate">{task.title}</span>
                    </div>
                    <div className="text-xs text-rose-500 font-medium mt-1 ml-6">Due: {task.due_date || 'ASAP'}</div>
                  </td>

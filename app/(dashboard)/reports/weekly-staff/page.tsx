@@ -35,6 +35,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { generateWeeklyReportPptx } from "@/lib/weekly-report-pptx";
+import { TaskIdBadge, formatTaskId } from "@/components/work/TaskIdBadge";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -106,7 +107,10 @@ const PRIORITY_BADGE: Record<string, string> = {
 };
 
 interface StaffTask {
-  id: number;
+  id: number | string;
+  task_code?: string;
+  formatted_id?: string;
+  raw_id?: number;
   title: string;
   status: string;
   type?: string;
@@ -747,7 +751,8 @@ function WeeklyStaffReportContent() {
           const cH = ws.getCell(`H${currRow}`);
 
           cA.value = i + 1;
-          cB.value = t.title ?? "";
+          const tid = t.task_code || formatTaskId(t.id);
+          cB.value = `[${tid}] ${t.title ?? ""}`;
           cC.value = t.deliverable_title ?? "—";
           cD.value = t.client_company ?? "—";
           cE.value = (t.priority ?? "medium").toLowerCase();
@@ -821,17 +826,19 @@ function WeeklyStaffReportContent() {
         { key: "colF", width: 16 }, // Due Date
         { key: "colG", width: 16 }, // Completed At
         { key: "colH", width: 16 }, // Status
+        { key: "colI", width: 16 }, // Completed Late
+        { key: "colJ", width: 35 }, // Overdue Reason
       ];
 
-      wsDeliv.mergeCells("A1:H1");
+      wsDeliv.mergeCells("A1:J1");
       const dTitle = wsDeliv.getCell("A1");
       dTitle.value = "DELIVERABLE ACHIEVEMENT REPORT";
       dTitle.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FF1E3A8A" } };
       dTitle.alignment = { vertical: "middle", horizontal: "left" };
       wsDeliv.getRow(1).height = 28;
 
-      const delivHeaders = ["#", "Deliverable ID", "Deliverable Name", "Client Company", "Type / Category", "Due Date", "Completed At", "Status"];
-      const dCols = ["A", "B", "C", "D", "E", "F", "G", "H"];
+      const delivHeaders = ["#", "Deliverable ID", "Deliverable Name", "Client Company", "Type / Category", "Due Date", "Completed At", "Status", "Completed Late", "Overdue Reason"];
+      const dCols = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
       delivHeaders.forEach((h, idx) => {
         const cell = wsDeliv.getCell(`${dCols[idx]}3`);
         cell.value = h;
@@ -844,7 +851,7 @@ function WeeklyStaffReportContent() {
 
       let dRow = 4;
       if (deliverables.length === 0) {
-        wsDeliv.mergeCells(`A${dRow}:H${dRow}`);
+        wsDeliv.mergeCells(`A${dRow}:J${dRow}`);
         const emptyCell = wsDeliv.getCell(`A${dRow}`);
         emptyCell.value = "No deliverables recorded for this week";
         emptyCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FF94A3B8" } };
@@ -860,6 +867,8 @@ function WeeklyStaffReportContent() {
           const cF = wsDeliv.getCell(`F${dRow}`);
           const cG = wsDeliv.getCell(`G${dRow}`);
           const cH = wsDeliv.getCell(`H${dRow}`);
+          const cI = wsDeliv.getCell(`I${dRow}`);
+          const cJ = wsDeliv.getCell(`J${dRow}`);
 
           cA.value = i + 1;
           cB.value = `#${d.id}`;
@@ -871,6 +880,10 @@ function WeeklyStaffReportContent() {
           const statusStr = String(d.status ?? "pending").toUpperCase();
           cH.value = statusStr;
 
+          const isLate = Boolean(d.is_completed_late || d.overdue_reason);
+          cI.value = isLate ? "YES" : "NO";
+          cJ.value = d.overdue_reason ?? "—";
+
           cA.alignment = { horizontal: "center" };
           cB.alignment = { horizontal: "center" };
           cC.alignment = { horizontal: "left", wrapText: true };
@@ -879,11 +892,18 @@ function WeeklyStaffReportContent() {
           cF.alignment = { horizontal: "center" };
           cG.alignment = { horizontal: "center" };
           cH.alignment = { horizontal: "center" };
+          cI.alignment = { horizontal: "center" };
+          cJ.alignment = { horizontal: "left", wrapText: true };
 
-          [cA, cB, cC, cD, cE, cF, cG, cH].forEach(c => {
+          [cA, cB, cC, cD, cE, cF, cG, cH, cI, cJ].forEach(c => {
             c.font = { name: "Calibri", size: 10, color: { argb: "FF1E293B" } };
             c.border = thinBorder;
           });
+
+          if (isLate) {
+            cI.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF9A3412" } };
+            cI.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFEDD5" } };
+          }
 
           if (statusStr === "COMPLETED" || statusStr === "DONE") {
             cH.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF15803D" } };
@@ -1274,7 +1294,10 @@ function WeeklyStaffReportContent() {
                                 <tr key={task.id} className={`hover:bg-slate-50 transition-colors ${isDone ? "" : "opacity-60"}`}>
                                   <td className="px-5 py-3.5 text-slate-400 font-mono text-xs">{idx + 1}</td>
                                   <td className="px-4 py-3.5">
-                                    <span className={`font-medium ${isDone ? "text-slate-800" : "text-slate-500"}`}>{task.title}</span>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+                                      <span className={`font-medium ${isDone ? "text-slate-800" : "text-slate-500"}`}>{task.title}</span>
+                                    </div>
                                   </td>
                                   <td className="px-4 py-3.5 hidden md:table-cell text-slate-500 text-xs">{task.deliverable_title ?? "—"}</td>
                                   <td className="px-4 py-3.5 hidden md:table-cell text-slate-500 text-xs">{task.client_company ?? "—"}</td>
@@ -1352,11 +1375,27 @@ function WeeklyStaffReportContent() {
                             {deliverables.map((d, idx) => {
                               const isDone = ["completed", "done"].includes(d.status);
                               const isOverdue = d.status === "overdue";
+                              const isCompletedLate = isDone && Boolean(d.is_completed_late || d.overdue_reason);
                               return (
                                 <tr key={d.id} className="hover:bg-slate-50 transition-colors">
                                   <td className="px-5 py-3.5 text-slate-400 font-mono text-xs">{idx + 1}</td>
                                   <td className="px-4 py-3.5">
-                                    <span className="font-semibold text-slate-800">#{d.id} - {d.name}</span>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-semibold text-slate-800">#{d.id} - {d.name}</span>
+                                      {isCompletedLate && (
+                                        <span
+                                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300"
+                                          title={d.overdue_reason ? `Completed Late: ${d.overdue_reason}` : "Completed after original deadline"}
+                                        >
+                                          Completed Late
+                                        </span>
+                                      )}
+                                    </div>
+                                    {d.overdue_reason && (
+                                      <p className="text-[11px] text-amber-700 italic font-normal mt-0.5 line-clamp-1" title={d.overdue_reason}>
+                                        <span className="font-semibold not-italic">Reason:</span> {d.overdue_reason}
+                                      </p>
+                                    )}
                                   </td>
                                   <td className="px-4 py-3.5 text-slate-500 text-xs">{d.client_name ?? "—"}</td>
                                   <td className="px-4 py-3.5 text-slate-500 text-xs capitalize">{d.type ?? "—"}</td>

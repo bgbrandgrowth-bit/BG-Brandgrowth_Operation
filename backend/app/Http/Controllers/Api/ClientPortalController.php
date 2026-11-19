@@ -1069,6 +1069,110 @@ class ClientPortalController extends Controller
     }
 
     // ──────────────────────────────────────────────────────────────────────
+    // CLIENT: Delete a submitted request (only if no action taken yet)
+    //   DELETE /client-portal/request/{requestId}
+    // ──────────────────────────────────────────────────────────────────────
+    public function deleteRequest(Request $request, int $requestId)
+    {
+        $user   = $request->user();
+        $client = $this->resolveClient($user);
+
+        if (!$client) {
+            return response()->json(['success' => false, 'message' => 'Client record not found.'], 404);
+        }
+
+        $item = ProdRequestInbox::where('id', $requestId)
+            ->whereHas('contract', function ($q) use ($client) {
+                $q->where('crm_client_id', $client->id);
+            })
+            ->first();
+
+        if (!$item) {
+            return response()->json(['success' => false, 'message' => 'Request not found.'], 404);
+        }
+
+        // Check if manager or team has already taken action / approved
+        $normalizedStatus = WorkStatus::normalizeRequest($item->status);
+        if (!in_array($normalizedStatus, ['new', 'pending', 'submitted'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This request has already been approved or processed, and cannot be deleted.',
+            ], 422);
+        }
+
+        if ($item->converted_deliverable_id) {
+            $deliverable = ProdDeliverable::find($item->converted_deliverable_id);
+            if ($deliverable) {
+                $delivStatus = WorkStatus::normalizeDeliverable($deliverable->status);
+                if ($delivStatus !== WorkStatus::DELIVERABLE_PENDING || $deliverable->tasks()->exists() || !empty($deliverable->assigned_to) || !empty($deliverable->assigned_team)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'This request has already been assigned or processed into production, and cannot be deleted.',
+                    ], 422);
+                }
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($item) {
+                // 1. Delete associated invoice and items if this was a single-service request
+                if ($item->crm_invoice_id) {
+                    $oldInvoice = CrmInvoice::find($item->crm_invoice_id);
+                    if ($oldInvoice) {
+                        $oldContractId = $oldInvoice->crm_contract_id;
+                        $oldInvoice->items()->delete();
+                        $oldInvoice->delete();
+
+                        // Update old contract value
+                        $oldContract = CrmContract::find($oldContractId);
+                        if ($oldContract) {
+                            $contractTotal = (float) CrmInvoice::where('crm_contract_id', $oldContractId)
+                                ->whereNotIn('status', ['cancelled'])
+                                ->sum('total_amount');
+                            $oldContract->update(['value' => $contractTotal]);
+                        }
+                    }
+                }
+
+                // 2. Delete credit reservation deliverable and release credits if applicable
+                if ($item->converted_deliverable_id) {
+                    $deliverable = ProdDeliverable::find($item->converted_deliverable_id);
+                    if ($deliverable) {
+                        if ($deliverable->credits_deducted) {
+                            app(\App\Services\CreditService::class)->releaseCredits($deliverable);
+                        }
+                        $deliverable->delete();
+                    }
+                }
+
+                // 3. Delete any linked IncomeRecord created for package-covered request
+                \App\Models\IncomeRecord::where('reference_number', 'REQ-' . $item->id)->delete();
+
+                // 4. Delete the inbox request
+                $item->delete();
+            });
+
+            \App\Http\Controllers\Api\Work\ProductionController::clearProductionCache();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Request deleted successfully.',
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('ClientPortal deleteRequest failed', [
+                'request_id' => $requestId,
+                'client_id'  => $client->id,
+                'error'      => $e->getMessage(),
+                'trace'      => $e->getTraceAsString(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete request: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
     // CLIENT: Fetch this client's past submitted requests
     //   GET /client-portal/my-requests
     // ──────────────────────────────────────────────────────────────────────
@@ -1089,7 +1193,7 @@ class ClientPortalController extends Controller
             ->where('source', 'client_portal')
             ->whereNull('deleted_at')
             ->orderBy('created_at', 'desc')
-            ->with('service:id,name', 'contract:id,title', 'convertedDeliverable:id,status,notes', 'invoice:id,invoice_number,status,total_amount,due_date')
+            ->with('service:id,name,category', 'contract:id,title,service_id', 'convertedDeliverable:id,status,notes,service_id', 'convertedDeliverable.service:id,name,category', 'invoice:id,service_id,invoice_number,status,total_amount,due_date')
             ->get();
 
         $deliverableIds = $requests
@@ -1141,6 +1245,33 @@ class ClientPortalController extends Controller
                     && (bool) $scriptAttachment->is_client_note
                     && (int) $scriptAttachment->user_id === (int) $user->id);
 
+                // Resolve service dynamically
+                $service = $i->service ?? $i->convertedDeliverable?->service;
+                if (!$service && $i->service_id) {
+                    $service = \App\Models\Service::find($i->service_id);
+                }
+                if (!$service && $i->contract?->service_id) {
+                    $service = \App\Models\Service::find($i->contract->service_id);
+                }
+                if (!$service && $i->invoice?->service_id) {
+                    $service = \App\Models\Service::find($i->invoice->service_id);
+                }
+
+                if ($service) {
+                    $cat = trim((string) ($service->category ?? ''));
+                    $nm  = trim((string) ($service->name ?? ''));
+                    if ($cat !== '') {
+                        $servicePrimary   = $cat;
+                        $serviceSecondary = ($nm !== '' && mb_strtolower($nm) !== mb_strtolower($cat)) ? $nm : null;
+                    } else {
+                        $servicePrimary   = $nm !== '' ? $nm : 'Service Not Specified';
+                        $serviceSecondary = null;
+                    }
+                } else {
+                    $servicePrimary   = 'Service Not Specified';
+                    $serviceSecondary = null;
+                }
+
                 return [
                     'id'             => $i->id,
                     'type'           => $i->type,
@@ -1150,8 +1281,10 @@ class ClientPortalController extends Controller
                     'status'         => $effectiveStatus,
                     'priority'       => $i->priority,
                     'due_date'       => $i->due_date?->toDateString(),
-                    'service_id'     => $i->service_id,
-                    'service_name'   => $i->service?->name,
+                    'service_id'     => $i->service_id ?? $service?->id,
+                    'service_name'   => $servicePrimary,
+                    'service_type'   => $serviceSecondary,
+                    'service_category' => $service?->category,
                     'crm_contract_id' => $i->crm_contract_id,
                     'contract_title' => $i->contract?->title,
                     'invoice_number' => $invoiceNumber,

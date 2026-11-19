@@ -9,6 +9,7 @@ import {
   progress,
   isDueToday,
   isDueSoon,
+  DeliverableIdBadge,
 } from "./utils"
 
 export interface DeliverablesListColumnProps {
@@ -51,7 +52,10 @@ export const DeliverablesListColumn = React.memo(function DeliverablesListColumn
                 }
               }}
             >
-              <p className={cn("text-xs font-semibold truncate", active ? "text-blue-800" : "text-gray-800")}>{d.name}</p>
+              <p className={cn("text-xs font-semibold truncate", active ? "text-blue-800" : "text-gray-800")} title={`#${d.id} - ${d.name}`}>
+                <span className="font-mono font-bold text-slate-500 mr-1.5 shrink-0">#{d.id} -</span>
+                <span>{d.name}</span>
+              </p>
               <p className="text-[10px] text-gray-400 truncate mt-0.5">{d.contract_title}</p>
               <div className="mt-1.5 flex items-center gap-1.5">
                 <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full border font-semibold", STATUS_BADGE[uiStatus.key] ?? STATUS_BADGE.pending)}>

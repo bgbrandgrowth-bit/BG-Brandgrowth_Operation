@@ -22,6 +22,7 @@ import { deliverableTemplateApi, type DeliverableTemplate } from "@/lib/delivera
 import { serviceCategoriesApi, type ServiceCategory } from "@/lib/admin-api"
 import { appConfirm } from "@/lib/app-dialog"
 import { normalizeTaskStatus, type CanonTaskStatus } from "@/lib/work-status"
+import { TaskIdBadge } from "./TaskIdBadge"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -340,11 +341,14 @@ function TaskRow({
         )}
 
         {/* Title */}
-        <span className={`flex-1 text-sm min-w-0 truncate ${
-          task.status === "done" ? "line-through text-gray-400" : "text-gray-800"
-        }`}>
-          {task.title}
-        </span>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <TaskIdBadge id={task.id} taskCode={task.task_code} size="xs" />
+          <span className={`text-sm min-w-0 truncate ${
+            task.status === "done" ? "line-through text-gray-400" : "text-gray-800"
+          }`}>
+            {task.title}
+          </span>
+        </div>
 
         {/* Subtask progress badge */}
         {totalSubs > 0 && (

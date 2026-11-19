@@ -44,6 +44,8 @@ export interface UpdateSubtaskResponse {
 
 export interface ProdTask {
   id: number;
+  task_code?: string | null;
+  formatted_id?: string | null;
   title: string;
   type: DeliverableType | null;
   status: TaskStatus;
@@ -95,9 +97,14 @@ export interface ProdDeliverable {
   type: DeliverableType;
   status: DeliverableStatus;
   due_date: string | null;
+  original_due_date?: string | null;
   completed_at?: string | null;
   completed_by?: number | null;
   completed_by_name?: string | null;
+  overdue_reason?: string | null;
+  is_overdue?: boolean;
+  overdue_days?: number;
+  is_completed_late?: boolean;
   assigned_team: string | null;
   assigned_to: number | null;
   assigned_to_name: string | null;
@@ -256,6 +263,7 @@ export interface InboxItem {
   client_name: string | null;
   service_id: number | null;
   service_name: string | null;
+  service_type?: string | null;
   service_category: string | null;
   service_price: number | null;
   priority: string | null;
