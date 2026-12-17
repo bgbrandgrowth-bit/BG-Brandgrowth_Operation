@@ -8,9 +8,11 @@
 // ─── Colour Palette ──────────────────────────────────────────────────────────
 const C = {
   // Primary brand
-  navy:       "1E3A5F",   // headings, dark text, header bar
+  navy:       "0F172A",   // deep modern slate-navy
+  navyMid:    "1E293B",   // secondary dark slate
   blue:       "2563EB",   // primary accent
-  blueLight:  "3B82F6",   // secondary accent
+  blueLight:  "60A5FA",   // secondary accent
+  indigo:     "4F46E5",   // accent highlight
   bluePale:   "EFF6FF",   // light bg tints
 
   // Status colours
@@ -67,36 +69,40 @@ type Sld = any;
 function addHeader(s: Sld, title: string, subtitle?: string, slideNum?: number, total?: number, periodLabel?: string) {
   s.background = { fill: C.white };
 
-  // Top navy bar (0.75 in)
-  s.addShape("rect", { x: 0, y: 0, w: W, h: 0.75, fill: { color: C.navy }, line: { color: C.navy } });
+  // Top navy bar (0.68 in) + electric blue accent stripe
+  s.addShape("rect", { x: 0, y: 0, w: W, h: 0.68, fill: { color: C.navy }, line: { color: C.navy } });
+  s.addShape("rect", { x: 0, y: 0.68, w: W, h: 0.04, fill: { color: C.blue }, line: { color: C.blue } });
 
-  // Slide title in header
+  // Brand tag + Slide title in header
   s.addText(title, {
-    x: 0.45, y: 0, w: W - 2.5, h: 0.75,
-    fontSize: 18, bold: true, color: C.white, valign: "middle", fontFace: "Calibri",
+    x: 0.45, y: 0, w: W - 2.6, h: 0.68,
+    fontSize: 17, bold: true, color: C.white, valign: "middle", fontFace: "Calibri",
   });
 
   if (subtitle) {
+    s.addShape("rect", { x: 0, y: 0.72, w: W, h: 0.30, fill: { color: C.slate50 }, line: { color: C.slate200, pt: 0.5 } });
     s.addText(subtitle, {
-      x: 0.45, y: 0.78, w: W - 1, h: 0.28,
-      fontSize: 10, color: C.slate600, italic: true,
+      x: 0.45, y: 0.72, w: W - 0.9, h: 0.30,
+      fontSize: 9.5, color: C.slate600, valign: "middle", fontFace: "Calibri",
     });
   }
 
-  // Slide number (top-right corner)
+  // Slide number pill (top-right corner)
   if (slideNum !== undefined && total !== undefined) {
+    s.addShape("roundRect", {
+      x: W - 1.25, y: 0.18, w: 0.85, h: 0.32, rectRadius: 0.14,
+      fill: { color: C.navyMid }, line: { color: C.blue, pt: 0.75 },
+    });
     s.addText(`${slideNum} / ${total}`, {
-      x: W - 1.4, y: 0, w: 1.3, h: 0.75,
-      fontSize: 9, color: "A5C4F3", align: "right", valign: "middle",
+      x: W - 1.25, y: 0.18, w: 0.85, h: 0.32,
+      fontSize: 9, bold: true, color: C.blueLight, align: "center", valign: "middle",
     });
   }
 
-  // Bottom thin blue rule
-  s.addShape("rect", { x: 0, y: H - 0.28, w: W, h: 0.04, fill: { color: C.blue }, line: { color: C.blue } });
-
-  // Footer text
-  s.addText(`Brand Growth Digital Agency  |  Monthly Operations Report  |  Reporting Period: ${periodLabel || "Monthly"}`, {
-    x: 0.45, y: H - 0.28, w: W - 1, h: 0.28,
+  // Bottom thin rule + Footer text
+  s.addShape("rect", { x: 0, y: H - 0.28, w: W, h: 0.02, fill: { color: C.slate200 }, line: { color: C.slate200 } });
+  s.addText(`BG BrandGrowth  |  Monthly Operations Report  |  ${periodLabel || "Monthly"}`, {
+    x: 0.45, y: H - 0.26, w: W - 1, h: 0.24,
     fontSize: 7.5, color: C.slate400, valign: "middle",
   });
 }
@@ -108,12 +114,11 @@ function hRule(s: Sld, y: number, color = C.slate200) {
 function kpiCard(s: Sld, x: number, y: number, w: number, h: number, opts: {
   label: string; value: string; sub?: string; accent: string; bgColor?: string;
 }) {
-  const bg = opts.bgColor || C.bluePale;
-  s.addShape("roundRect", { x, y, w, h, rectRadius: 0.1, fill: { color: bg }, line: { color: opts.accent, transparency: 60 } });
-  s.addShape("rect", { x, y, w: 0.05, h, fill: { color: opts.accent }, line: { color: opts.accent } });
-  s.addText(opts.value, { x: x + 0.15, y: y + 0.08, w: w - 0.25, h: h * 0.52, fontSize: 28, bold: true, color: opts.accent, fontFace: "Calibri", valign: "middle" });
-  s.addText(opts.label, { x: x + 0.15, y: y + h * 0.55, w: w - 0.25, h: h * 0.26, fontSize: 9, bold: true, color: C.slate700, wrap: true });
-  if (opts.sub) s.addText(opts.sub, { x: x + 0.15, y: y + h * 0.78, w: w - 0.25, h: h * 0.22, fontSize: 8, color: C.slate400, wrap: true });
+  s.addShape("roundRect", { x, y, w, h, rectRadius: 0.08, fill: { color: C.white }, line: { color: C.slate200, pt: 1 } });
+  s.addShape("rect", { x, y: y + 0.08, w: 0.06, h: h - 0.16, fill: { color: opts.accent }, line: { color: opts.accent } });
+  s.addText(opts.value, { x: x + 0.16, y: y + 0.08, w: w - 0.26, h: h * 0.48, fontSize: 26, bold: true, color: opts.accent, fontFace: "Calibri", valign: "middle" });
+  s.addText(opts.label.toUpperCase(), { x: x + 0.16, y: y + h * 0.54, w: w - 0.26, h: h * 0.24, fontSize: 8.5, bold: true, color: C.slate700, wrap: true });
+  if (opts.sub) s.addText(opts.sub, { x: x + 0.16, y: y + h * 0.76, w: w - 0.26, h: h * 0.22, fontSize: 7.5, color: C.slate400, wrap: true });
 }
 
 // ─── Table Helpers ────────────────────────────────────────────────────────────
@@ -191,74 +196,100 @@ export interface MonthlyOpsExportOpts {
   customerFilter?: string;
   assigneeFilter?: string;
   managerName?: string;
+  whatWentWell?: string;
+  whatWentWrong?: string;
+  nextMonthFocus?: string;
+}
+
+function parseNoteLines(raw?: string): string[] {
+  if (!raw || !raw.trim()) return [];
+  return raw
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s•\-*✓⚠→]+/, "").trim())
+    .filter((l) => l.length > 0);
 }
 
 // ─── Slide 1 — Cover ─────────────────────────────────────────────────────────
 
 function slide01Cover(pptx: PPT, o: MonthlyOpsExportOpts) {
   const s = pptx.addSlide();
-  s.background = { fill: C.white };
+  s.background = { fill: C.slate50 };
 
-  // Full-height left navy panel
-  s.addShape("rect", { x: 0, y: 0, w: 4.5, h: H, fill: { color: C.navy }, line: { color: C.navy } });
+  // Full-height left dark slate-navy hero panel
+  s.addShape("rect", { x: 0, y: 0, w: 4.4, h: H, fill: { color: C.navy }, line: { color: C.navy } });
+  // Vertical electric blue accent divider
+  s.addShape("rect", { x: 4.4, y: 0, w: 0.06, h: H, fill: { color: C.blue }, line: { color: C.blue } });
 
-  // Decorative circles
-  s.addShape("ellipse", { x: -1.0, y: 4.5, w: 4.5, h: 4.5, fill: { color: C.blue, transparency: 80 }, line: { color: C.blue, transparency: 80 } });
-  s.addShape("ellipse", { x: 2.0, y: -0.8, w: 2.5, h: 2.5, fill: { color: C.blueLight, transparency: 85 }, line: { color: C.blueLight, transparency: 85 } });
-
-  // Left panel title
-  s.addText("MONTHLY OPERATIONS", { x: 0.45, y: 1.2, w: 3.7, h: 0.55, fontSize: 13, bold: true, color: "A5C4F3", charSpacing: 3, fontFace: "Calibri" });
-  s.addText("REPORT", { x: 0.45, y: 1.72, w: 3.7, h: 1.0, fontSize: 44, bold: true, color: C.white, fontFace: "Calibri" });
-
-  // Blue accent stripe
-  s.addShape("rect", { x: 0.45, y: 2.78, w: 2.0, h: 0.07, fill: { color: C.blue }, line: { color: C.blue } });
-
-  // Metadata block on left
-  const metaItems = [
-    { label: "PERIOD",     val: `${o.monthLabel} ${o.yearLabel}` },
-    { label: "COMPANY",    val: "Brand Growth Digital Agency" },
-    { label: "DEPARTMENT", val: o.departmentName ? `${o.departmentName} Department` : "Operations / Production" },
-    { label: "FILTERS",    val: `${o.customerFilter || "All Customers"} • ${o.assigneeFilter || "All Assignees"}` },
-    { label: "GENERATED",  val: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) },
-  ];
-  metaItems.forEach((m, i) => {
-    s.addText(m.label, { x: 0.45, y: 3.1 + i * 0.58, w: 3.7, h: 0.22, fontSize: 7.5, color: "A5C4F3", bold: true, charSpacing: 1 });
-    s.addText(m.val,   { x: 0.45, y: 3.3 + i * 0.58, w: 3.7, h: 0.28, fontSize: 10, color: C.white, wrap: true });
+  // Agency pill badge at top of left panel
+  s.addShape("roundRect", {
+    x: 0.45, y: 0.55, w: 2.15, h: 0.34, rectRadius: 0.16,
+    fill: { color: C.navyMid }, line: { color: C.blue, pt: 1 },
+  });
+  s.addText("BG BRANDGROWTH", {
+    x: 0.45, y: 0.55, w: 2.15, h: 0.34,
+    fontSize: 9, bold: true, color: C.blueLight, align: "center", valign: "middle", charSpacing: 1.5,
   });
 
-  // Right panel — Performance Snapshot Preview
-  s.addShape("rect", { x: 4.5, y: 0, w: W - 4.5, h: H, fill: { color: C.white }, line: { color: C.white } });
-  s.addShape("rect", { x: 4.5, y: 0, w: 0.06, h: H, fill: { color: C.blue }, line: { color: C.blue } });
-  s.addShape("ellipse", { x: 8.5, y: -2.5, w: 7, h: 7, fill: { color: C.bluePale }, line: { color: C.bluePale } });
+  // Left panel hero title
+  s.addText("Monthly\nOperations\nReport", {
+    x: 0.45, y: 1.15, w: 3.6, h: 1.85,
+    fontSize: 34, bold: true, color: C.white, fontFace: "Calibri", valign: "top",
+  });
 
-  s.addText("Monthly Operational Performance Snapshot", { x: 5.1, y: 1.1, w: 7.6, h: 0.4, fontSize: 14, bold: true, color: C.navy });
-  s.addText("Key operational metrics, completion rates, and workload capacity", { x: 5.1, y: 1.45, w: 7.6, h: 0.25, fontSize: 9.5, color: C.slate600, italic: true });
-  hRule(s, 1.8, C.slate200);
+  // Electric blue accent bar under title
+  s.addShape("rect", { x: 0.45, y: 3.12, w: 1.2, h: 0.06, fill: { color: C.blue }, line: { color: C.blue } });
+
+  // Structured metadata rows on left panel
+  const metaItems = [
+    { label: "REPORTING PERIOD", val: `${o.monthLabel} ${o.yearLabel}` },
+    { label: "DEPARTMENT",       val: o.departmentName ? `${o.departmentName} Department` : "Operations / Production" },
+    { label: "SCOPE / FILTERS",  val: `${o.customerFilter || "All Customers"} • ${o.assigneeFilter || "All Assignees"}` },
+    { label: "GENERATED ON",     val: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) },
+  ];
+  metaItems.forEach((m, i) => {
+    const my = 3.55 + i * 0.78;
+    s.addShape("rect", { x: 0.45, y: my, w: 3.5, h: 0.015, fill: { color: C.navyMid }, line: { color: C.navyMid } });
+    s.addText(m.label, { x: 0.45, y: my + 0.08, w: 3.5, h: 0.22, fontSize: 7.5, color: C.blueLight, bold: true, charSpacing: 1 });
+    s.addText(m.val,   { x: 0.45, y: my + 0.30, w: 3.5, h: 0.32, fontSize: 10.5, bold: true, color: C.white, wrap: true });
+  });
+
+  // Right panel — Executive Performance Snapshot
+  s.addText("EXECUTIVE PERFORMANCE SNAPSHOT", {
+    x: 4.95, y: 0.65, w: 7.8, h: 0.28,
+    fontSize: 9, bold: true, color: C.blue, charSpacing: 1.5,
+  });
+  s.addText("Monthly Operational Metrics & Delivery Capacity", {
+    x: 4.95, y: 0.95, w: 7.8, h: 0.45,
+    fontSize: 20, bold: true, color: C.navy, fontFace: "Calibri",
+  });
+  // Right-only divider line (does not cross left panel)
+  s.addShape("rect", { x: 4.95, y: 1.52, w: 7.85, h: 0.02, fill: { color: C.slate200 }, line: { color: C.slate200 } });
 
   const snap = [
-    { label: "Total Deliverables", value: String(o.kpis.total),           color: C.navy,  bg: C.slate50 },
-    { label: "Completed",          value: String(o.kpis.completed),       color: C.green, bg: C.greenPale },
-    { label: "In Progress",        value: String(o.kpis.in_progress),     color: C.blue,  bg: C.bluePale },
-    { label: "Pending",            value: String(o.kpis.pending),         color: C.amber, bg: C.amberPale },
-    { label: "Overdue",            value: String(o.kpis.overdue),         color: o.kpis.overdue > 0 ? C.red : C.green, bg: o.kpis.overdue > 0 ? C.redPale : C.greenPale },
-    { label: "Completion Rate",    value: `${o.kpis.completion_rate}%`,   color: C.blue,  bg: C.bluePale },
+    { label: "Total Deliverables", value: String(o.kpis.total),         sub: "Scheduled workload",   color: C.navy },
+    { label: "Completed",          value: String(o.kpis.completed),     sub: "Delivered & approved", color: C.green },
+    { label: "In Progress",        value: String(o.kpis.in_progress),   sub: "Active production",    color: C.blue },
+    { label: "Pending",            value: String(o.kpis.pending),       sub: "Awaiting brief/asset", color: C.amber },
+    { label: "Overdue",            value: String(o.kpis.overdue),       sub: o.kpis.overdue > 0 ? "Needs escalation" : "Zero delays", color: o.kpis.overdue > 0 ? C.red : C.green },
+    { label: "Completion Rate",    value: `${o.kpis.completion_rate}%`, sub: "Overall SLA score",    color: C.indigo },
   ];
 
-  const cW2 = 2.4, cH2 = 1.6, gapX = 0.25, startX = 5.1, startY = 2.1;
+  const cW2 = 2.45, cH2 = 1.85, gapX = 0.25, gapY = 0.30, startX = 4.95, startY = 1.85;
   snap.forEach((item, i) => {
     const col = i % 3, row = Math.floor(i / 3);
     const x = startX + col * (cW2 + gapX);
-    const y = startY + row * (cH2 + 0.3);
-    s.addShape("roundRect", { x, y, w: cW2, h: cH2, rectRadius: 0.1, fill: { color: item.bg }, line: { color: item.color, transparency: 60 } });
-    s.addShape("rect", { x, y, w: cW2, h: 0.06, fill: { color: item.color }, line: { color: item.color } });
-    s.addText(item.value, { x: x + 0.1, y: y + 0.18, w: cW2 - 0.2, h: 0.85, fontSize: 34, bold: true, color: item.color, align: "center", fontFace: "Calibri" });
-    s.addText(item.label, { x: x + 0.1, y: y + 1.05, w: cW2 - 0.2, h: 0.4, fontSize: 9.5, bold: true, color: C.slate700, align: "center", wrap: true });
+    const y = startY + row * (cH2 + gapY);
+    s.addShape("roundRect", { x, y, w: cW2, h: cH2, rectRadius: 0.1, fill: { color: C.white }, line: { color: C.slate200, pt: 1 } });
+    s.addShape("rect", { x, y: y + 0.14, w: 0.07, h: cH2 - 0.28, fill: { color: item.color }, line: { color: item.color } });
+    s.addText(item.value, { x: x + 0.22, y: y + 0.20, w: cW2 - 0.35, h: 0.80, fontSize: 34, bold: true, color: item.color, fontFace: "Calibri", valign: "middle" });
+    s.addText(item.label.toUpperCase(), { x: x + 0.22, y: y + 1.05, w: cW2 - 0.35, h: 0.30, fontSize: 9, bold: true, color: C.navy });
+    s.addText(item.sub, { x: x + 0.22, y: y + 1.35, w: cW2 - 0.35, h: 0.28, fontSize: 8.5, color: C.slate400 });
   });
 
   // Footer bar on right
-  s.addShape("rect", { x: 4.5, y: H - 0.42, w: W - 4.5, h: 0.42, fill: { color: C.slate50 }, line: { color: C.slate200 } });
-  s.addText(`Brand Growth Digital Agency  |  Monthly Operations Report  |  ${o.monthLabel} ${o.yearLabel}`, {
-    x: 4.8, y: H - 0.42, w: W - 5.2, h: 0.42, fontSize: 8, color: C.slate400, valign: "middle",
+  s.addShape("rect", { x: 4.46, y: H - 0.44, w: W - 4.46, h: 0.44, fill: { color: C.white }, line: { color: C.slate200, pt: 0.75 } });
+  s.addText(`Brand Growth Digital Agency  •  Monthly Operations Report  •  ${o.monthLabel} ${o.yearLabel}`, {
+    x: 4.95, y: H - 0.44, w: W - 5.3, h: 0.44, fontSize: 8.5, color: C.slate400, valign: "middle",
   });
 }
 
@@ -790,7 +821,8 @@ function slide10KeyAchievementsIssues(pptx: PPT, o: MonthlyOpsExportOpts, n: num
   const completedD = o.deliverables.filter(d => ["completed", "done"].includes((d.status || "").toLowerCase()));
   const top100Clients = o.clientCounts.filter(c => c.total > 0 && c.completionRate === 100);
 
-  const achList = [
+  const customWell = parseNoteLines(o.whatWentWell);
+  const achList = customWell.length > 0 ? customWell.slice(0, 6) : [
     `Achieved overall completion rate of ${o.kpis.completion_rate}% for the monthly period.`,
     `Successfully completed and delivered ${o.kpis.completed} client deliverables.`,
     `${top100Clients.length} client accounts reached 100% full delivery fulfillment.`,
@@ -798,8 +830,9 @@ function slide10KeyAchievementsIssues(pptx: PPT, o: MonthlyOpsExportOpts, n: num
   ];
 
   achList.forEach((ach, i) => {
-    s.addShape("ellipse", { x: 0.55, y: contentY + 0.72 + i * 0.52, w: 0.16, h: 0.16, fill: { color: C.green }, line: { color: C.green } });
-    s.addText(ach, { x: 0.85, y: contentY + 0.68 + i * 0.52, w: midX - 1.3, h: 0.42, fontSize: 9.5, bold: true, color: C.navy, wrap: true });
+    const step = achList.length > 4 ? 0.38 : 0.52;
+    s.addShape("ellipse", { x: 0.55, y: contentY + 0.72 + i * step, w: 0.14, h: 0.14, fill: { color: C.green }, line: { color: C.green } });
+    s.addText(ach, { x: 0.85, y: contentY + 0.68 + i * step, w: midX - 1.3, h: 0.36, fontSize: 9.5, bold: true, color: C.navy, wrap: true });
   });
 
   // Recent Major Completed Deliverables List
@@ -821,7 +854,8 @@ function slide10KeyAchievementsIssues(pptx: PPT, o: MonthlyOpsExportOpts, n: num
   const overdueItems = o.deliverables.filter(d => (d.status || "").toLowerCase() === "overdue");
   const unassignedItems = o.deliverables.filter(d => !d.assigned_staff || d.assigned_staff === "Unassigned");
 
-  const issueList = [
+  const customWrong = parseNoteLines(o.whatWentWrong);
+  const issueList = customWrong.length > 0 ? customWrong.slice(0, 6) : [
     o.kpis.overdue > 0
       ? `${o.kpis.overdue} deliverables are overdue and require immediate escalation.`
       : "Zero overdue deliverables recorded for this period.",
@@ -833,8 +867,9 @@ function slide10KeyAchievementsIssues(pptx: PPT, o: MonthlyOpsExportOpts, n: num
   ];
 
   issueList.forEach((issue, i) => {
-    s.addShape("rect", { x: rCardX + 0.2, y: contentY + 0.72 + i * 0.52, w: 0.15, h: 0.15, fill: { color: C.red }, line: { color: C.red } });
-    s.addText(issue, { x: rCardX + 0.48, y: contentY + 0.68 + i * 0.52, w: midX - 1.3, h: 0.42, fontSize: 9.5, bold: true, color: C.navy, wrap: true });
+    const step = issueList.length > 4 ? 0.38 : 0.52;
+    s.addShape("rect", { x: rCardX + 0.2, y: contentY + 0.72 + i * step, w: 0.14, h: 0.14, fill: { color: C.red }, line: { color: C.red } });
+    s.addText(issue, { x: rCardX + 0.48, y: contentY + 0.68 + i * step, w: midX - 1.3, h: 0.36, fontSize: 9.5, bold: true, color: C.navy, wrap: true });
   });
 
   // Overdue items breakdown
@@ -850,6 +885,79 @@ function slide10KeyAchievementsIssues(pptx: PPT, o: MonthlyOpsExportOpts, n: num
     s.addText("No overdue items detected. Excellent operational delivery discipline!", {
       x: rCardX + 0.2, y: contentY + 3.2, w: midX - 0.9, h: 0.5,
       fontSize: 10, color: C.green, italic: true,
+    });
+  }
+}
+
+// ─── Slide — All Deliverables List (with Empty Image Column) ──────────────────
+
+function slideDeliverablesList(pptx: PPT, o: MonthlyOpsExportOpts, tracker: { current: number; total: number }) {
+  const list = o.deliverables || [];
+  if (!list.length) {
+    const s = pptx.addSlide();
+    addHeader(s, "All Deliverables List", `Complete deliverable records with image placement column  |  ${o.periodLabel}`, tracker.current++, tracker.total, o.periodLabel);
+    s.addText("No deliverables recorded for this period.", { x: 0.45, y: 3, w: W - 0.9, h: 0.5, fontSize: 12, color: C.slate400, align: "center" });
+    return;
+  }
+
+  const pageSize = 10;
+  const pages = Math.ceil(list.length / pageSize);
+
+  for (let p = 0; p < pages; p++) {
+    const s = pptx.addSlide();
+    const pageLabel = pages > 1 ? ` (${p + 1}/${pages})` : "";
+    addHeader(
+      s,
+      `All Deliverables List${pageLabel}`,
+      `Total ${list.length} deliverables  |  Insert deliverable image/screenshot in the right column  |  ${o.periodLabel}`,
+      tracker.current++,
+      tracker.total,
+      o.periodLabel
+    );
+
+    const chunk = list.slice(p * pageSize, (p + 1) * pageSize);
+
+    const rows: any[][] = [
+      [
+        TH("#", "center"),
+        TH("Deliverable Title"),
+        TH("Category", "center"),
+        TH("Customer"),
+        TH("Assignee"),
+        TH("Req. Date", "center"),
+        TH("Due Date", "center"),
+        TH("Status", "center"),
+        TH("Progress", "center"),
+        TH("Image / Visual", "center"),
+      ],
+      ...chunk.map((d: any, i: number) => {
+        const fill = { color: i % 2 === 0 ? C.white : C.slate50 };
+        const st = (d.status || "pending").replace(/_/g, " ").toUpperCase();
+        const sc = statusColor(d.status || "");
+        const prog = d.progress_pct !== undefined && d.progress_pct !== null ? `${Math.round(Number(d.progress_pct))}%` : "0%";
+
+        return [
+          TDNum(String(p * pageSize + i + 1)),
+          TD(cut(d.name || "—", 48), { bold: true, color: C.navy, fontSize: 8.5, fill }),
+          TD(cut(d.category || d.type || "—", 18), { align: "center", fontSize: 8, fill }),
+          TD(cut(d.customer_name || "—", 18), { fontSize: 8.5, fill }),
+          TD(cut(d.assigned_staff || "—", 18), { fontSize: 8.5, fill }),
+          TD(fmtDate(d.request_date), { align: "center", fontSize: 8, fill }),
+          TD(fmtDate(d.due_date), { align: "center", fontSize: 8, fill }),
+          { text: st, options: { bold: true, fontSize: 7.5, color: sc.fg, fill: { color: sc.bg }, align: "center", valign: "middle", margin: [3, 4, 3, 4] } },
+          TDNum(prog, C.navy),
+          // Empty column for user to insert deliverable image/screenshot in PowerPoint
+          { text: "", options: { fill: { color: C.white }, align: "center", valign: "middle", margin: [2, 2, 2, 2] } },
+        ];
+      }),
+    ];
+
+    s.addTable(rows, {
+      x: 0.35, y: 1.12, w: W - 0.7, h: 5.95,
+      rowH: 0.52,
+      colW: [0.40, 3.05, 1.35, 1.35, 1.35, 0.90, 0.90, 0.95, 0.68, 1.70],
+      border: { type: "solid", color: C.slate200, pt: 1 },
+      autoPage: false,
     });
   }
 }
@@ -903,7 +1011,8 @@ function slide11ManagementSummary(pptx: PPT, o: MonthlyOpsExportOpts, n: number,
   s.addShape("rect", { x: q2x, y: qY, w: qW, h: 0.06, fill: { color: C.green }, line: { color: C.green } });
   s.addText("TOP OPERATIONAL ACHIEVEMENTS", { x: q2x + 0.15, y: qY + 0.14, w: qW - 0.3, h: 0.28, fontSize: 9.5, bold: true, color: C.green, charSpacing: 0.5 });
 
-  const achLines = [
+  const customWell = parseNoteLines(o.whatWentWell);
+  const achLines = customWell.length > 0 ? customWell.slice(0, 5) : [
     `Strong delivery rate of ${o.kpis.completion_rate}% achieved.`,
     `${o.clientCounts.filter(c => c.total > 0 && c.completionRate === 100).length} client accounts reached 100% delivery.`,
     `${o.teamCounts.filter(t => t.total > 0).length} active team members deployed effectively.`,
@@ -921,7 +1030,8 @@ function slide11ManagementSummary(pptx: PPT, o: MonthlyOpsExportOpts, n: number,
   s.addShape("rect", { x: q1x, y: q2Y, w: qW, h: 0.06, fill: { color: C.red }, line: { color: C.red } });
   s.addText("AREAS REQUIRING ATTENTION", { x: q1x + 0.15, y: q2Y + 0.14, w: qW - 0.3, h: 0.28, fontSize: 9.5, bold: true, color: C.red, charSpacing: 0.5 });
 
-  const attLines = [
+  const customWrong = parseNoteLines(o.whatWentWrong);
+  const attLines = customWrong.length > 0 ? customWrong.slice(0, 5) : [
     o.kpis.overdue > 0 ? `Follow up on ${o.kpis.overdue} overdue deliverables immediately.` : "Maintain zero-overdue delivery discipline.",
     `Progress tracking on ${o.kpis.in_progress} currently active deliverables.`,
     `Clear ${o.kpis.pending} pending requests by securing client assets and briefs.`,
@@ -935,7 +1045,8 @@ function slide11ManagementSummary(pptx: PPT, o: MonthlyOpsExportOpts, n: number,
   s.addShape("rect", { x: q2x, y: q2Y, w: qW, h: 0.06, fill: { color: C.blue }, line: { color: C.blue } });
   s.addText("NEXT MONTH STRATEGIC PRIORITIES", { x: q2x + 0.15, y: q2Y + 0.14, w: qW - 0.3, h: 0.28, fontSize: 9.5, bold: true, color: C.blue, charSpacing: 0.5 });
 
-  const priorLines = [
+  const customPrior = parseNoteLines(o.nextMonthFocus);
+  const priorLines = customPrior.length > 0 ? customPrior.slice(0, 5) : [
     "Accelerate delivery velocity to target ≥95% completion rate.",
     "Balance workload distribution across active team members.",
     "Strengthen client feedback cycles to prevent asset bottleneck delays.",
@@ -970,10 +1081,11 @@ export async function exportMonthlyOpsToPowerPoint(opts: MonthlyOpsExportOpts): 
   const staffPages = Math.max(1, Math.ceil(activeStaff.length / 14));
   const clientPages = Math.max(1, Math.ceil(activeClients.length / 14));
   const overduePages = overdues.length > 0 ? Math.ceil(overdues.length / 14) : 1;
+  const deliverablesPages = Math.max(1, Math.ceil(opts.deliverables.length / 10));
 
-  // Fixed slides: Cover(1), ExecSummary(1), PerformanceOverview(1), TeamPerformance(1), ClientPerformance(1), WorkloadAnalysis(1), AchievementsIssues(1), ManagementSummary(1) = 8
-  // Paginated slides: DeliverablesByAssignee(staffPages), DeliverablesByClient(clientPages), OverdueDeliverables(overduePages)
-  const TOTAL = 8 + staffPages + clientPages + overduePages;
+  // Fixed slides: Cover(1), ExecSummary(1), PerformanceOverview(1), TeamPerformance(1), ClientPerformance(1), WorkloadAnalysis(1), ManagementSummary(1) = 7
+  // Paginated slides: DeliverablesByAssignee(staffPages), DeliverablesByClient(clientPages), OverdueDeliverables(overduePages), AllDeliverablesList(deliverablesPages)
+  const TOTAL = 7 + staffPages + clientPages + overduePages + deliverablesPages;
   const tracker = { current: 2, total: TOTAL };
 
   // 1. Cover
@@ -1003,8 +1115,8 @@ export async function exportMonthlyOpsToPowerPoint(opts: MonthlyOpsExportOpts): 
   // 9. Monthly Workload Analysis
   slide09WorkloadAnalysis(pptx, opts, tracker.current++, tracker.total);
 
-  // 10. Key Achievements & Issues
-  slide10KeyAchievementsIssues(pptx, opts, tracker.current++, tracker.total);
+  // 10. All Deliverables List (with empty Image / Visual column)
+  slideDeliverablesList(pptx, opts, tracker);
 
   // 11. Management Summary & Next Month
   slide11ManagementSummary(pptx, opts, tracker.current++, tracker.total);

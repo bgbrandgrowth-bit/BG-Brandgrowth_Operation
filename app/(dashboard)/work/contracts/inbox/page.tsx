@@ -496,6 +496,8 @@ function InboxContent() {
   const [fPriority, setFPriority] = useState("")
   const [fContract, setFContract] = useState("")
   const [fMonth, setFMonth] = useState("")
+  const [fDueFrom, setFDueFrom] = useState("")
+  const [fDueTo, setFDueTo] = useState("")
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true); else setRefreshing(true)
@@ -636,6 +638,14 @@ function InboxContent() {
       // Contract filter
       if (fContract && String(i.crm_contract_id) !== fContract) return false
 
+      // Due Date Range filter (From -> To)
+      if (fDueFrom || fDueTo) {
+        const dueStr = i.due_date ? String(i.due_date).slice(0, 10) : ""
+        if (!dueStr) return false
+        if (fDueFrom && dueStr < fDueFrom) return false
+        if (fDueTo && dueStr > fDueTo) return false
+      }
+
       // Search
       if (search) {
         const q = search.toLowerCase().trim()
@@ -654,15 +664,20 @@ function InboxContent() {
 
       return true
     }).sort((a, b) => {
+      if (fDueFrom || fDueTo) {
+        const da = a.due_date ? String(a.due_date).slice(0, 10) : "9999-12-31"
+        const db = b.due_date ? String(b.due_date).slice(0, 10) : "9999-12-31"
+        if (da !== db) return da.localeCompare(db)
+      }
       const pr = { urgent: 0, high: 1, medium: 2, low: 3 }
       const pa = pr[a.priority as keyof typeof pr] ?? 2
       const pb = pr[b.priority as keyof typeof pr] ?? 2
       if (pa !== pb) return pa - pb
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     })
-  }, [items, activeQueue, activeClient, activeSource, activeCategory, fPriority, fContract, search])
+  }, [items, activeQueue, activeClient, activeSource, activeCategory, fPriority, fContract, fDueFrom, fDueTo, search])
 
-  const hasFilters = !!(activeClient || activeSource || activeCategory || fPriority || fContract || search || (activeQueue !== "new" && activeQueue !== "all"))
+  const hasFilters = !!(activeClient || activeSource || activeCategory || fPriority || fContract || fDueFrom || fDueTo || search || (activeQueue !== "new" && activeQueue !== "all"))
 
   return (
     <div className="flex-1 flex h-[calc(100vh-85px)] overflow-hidden bg-[#F8FAFC]">
@@ -851,6 +866,39 @@ function InboxContent() {
             </SelectContent>
           </Select>
 
+          {/* Due Date Range Filter (From -> To) */}
+          <div className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-md px-2 h-8">
+            <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap">Due:</span>
+            <input
+              type="date"
+              aria-label="Due date from"
+              title="Due date from"
+              value={fDueFrom}
+              onChange={e => setFDueFrom(e.target.value)}
+              className={`text-xs bg-transparent outline-none w-[112px] ${fDueFrom ? "text-blue-700 font-semibold" : "text-gray-600"}`}
+            />
+            <span className="text-xs text-gray-400">→</span>
+            <input
+              type="date"
+              aria-label="Due date to"
+              title="Due date to"
+              value={fDueTo}
+              min={fDueFrom || undefined}
+              onChange={e => setFDueTo(e.target.value)}
+              className={`text-xs bg-transparent outline-none w-[112px] ${fDueTo ? "text-blue-700 font-semibold" : "text-gray-600"}`}
+            />
+            {(fDueFrom || fDueTo) && (
+              <button
+                type="button"
+                title="Clear due date filter"
+                onClick={() => { setFDueFrom(""); setFDueTo("") }}
+                className="text-gray-400 hover:text-gray-700 text-xs leading-none px-0.5"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
           {/* Clear Filters Button */}
           {hasFilters && (
             <Button
@@ -864,6 +912,8 @@ function InboxContent() {
                 setActiveCategory("")
                 setFPriority("")
                 setFContract("")
+                setFDueFrom("")
+                setFDueTo("")
                 setSearch("")
               }}
             >

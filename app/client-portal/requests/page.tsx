@@ -155,6 +155,8 @@ const CATEGORY_TYPE: Record<string, string> = {
 
 // Maps backend type → user-friendly display label
 const TYPE_LABELS: Record<string, string> = {
+  "posting": "📢 Posting",
+  "production": "🎬 Production",
   "design": "Design",
   "video": "Video",
   "post": "Post/Content",
@@ -545,6 +547,7 @@ function NewRequestDialog({
   const SINGLE_ROUTE = "__single__"
 
   const [title, setTitle]             = useState("")
+  const [requestType, setRequestType] = useState<"posting" | "production" | "">("")
   const [priority, setPriority]       = useState("medium")
   const [dueDate, setDueDate]         = useState("")
   const [delivery, setDelivery]       = useState<Record<string, string>>({})
@@ -722,6 +725,8 @@ function NewRequestDialog({
     if (open) {
       if (editingRequest) {
         setTitle(editingRequest.title ?? "")
+        const normType = (editingRequest.type ?? "").toLowerCase()
+        setRequestType(normType === "posting" || normType === "production" ? normType : "")
         setPriority(editingRequest.priority ?? "medium")
         setDueDate(editingRequest.due_date ?? "")
         setClientNotepad(editingRequest.notes ?? "")
@@ -732,7 +737,7 @@ function NewRequestDialog({
         }
         setDelivery({})
       } else {
-        setTitle(""); setPriority("medium")
+        setTitle(""); setRequestType(""); setPriority("medium")
         setDueDate(preferredDueDate ?? ""); setDelivery({}); setClientNotepad(""); setShowRequestNotepadEditor(false)
         setSelectedCategory("")
         setSelectedServiceId(null)
@@ -807,6 +812,7 @@ function NewRequestDialog({
   async function handleSubmit() {
     if (saving) return
     if (!detectedCategory) { setError("No request form is configured for your available services. Please contact support."); return }
+    if (!requestType) { setError("Please select Request Type (Posting or Production)."); return }
     if (!title.trim()) { setError("Please enter a request title."); return }
     if (!dueDate) { setError("Please enter a due date."); return }
     if (!showServicePicker) { setError("No service is available in this category for your account."); return }
@@ -852,7 +858,7 @@ function NewRequestDialog({
         title:           title.trim(),
         description:     deliveryNote || undefined,
         notes:           clientNotepad.trim() || undefined,
-        type:            inferredType,
+        type:            requestType || inferredType,
         priority,
         due_date:        dueDate || undefined,
       }
@@ -991,6 +997,37 @@ function NewRequestDialog({
                 )}
 
                 {/* Service type picker was moved to the delivery section on the right */}
+
+                <LField label="Request Type" required>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    {[
+                      { val: "posting" as const, label: "📢 Posting" },
+                      { val: "production" as const, label: "🎬 Production" },
+                    ].map(opt => {
+                      const active = requestType === opt.val
+                      return (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => setRequestType(opt.val)}
+                          style={{
+                            padding: "7px 10px",
+                            borderRadius: 7,
+                            fontSize: 12,
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                            border: active ? `1.5px solid ${P.purple}` : `1px solid ${P.borderBright}`,
+                            background: active ? P.purpleFaint : "#fff",
+                            color: active ? P.purple : P.fg,
+                            transition: "all 0.15s",
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </LField>
 
                 <LField label="Title" required>
                   <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. 3 Instagram Reels for June" style={{ fontSize: 13 }} />

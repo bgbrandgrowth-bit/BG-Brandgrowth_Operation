@@ -807,4 +807,69 @@ class MonthlyOpsReportController extends Controller
             ]
         ]);
     }
+
+    /**
+     * Get "What Went Well", "What Went Wrong", and "Next Month Priorities" notes for a given month/year
+     */
+    public function getNotes(Request $request)
+    {
+        $year = (int) $request->input('year', Carbon::now()->year);
+        $month = (int) $request->input('month', Carbon::now()->month);
+
+        $user = Auth::user();
+        $deptId = $user?->department_id ?? Department::first()?->id ?? 1;
+
+        $report = MonthlyOpsReport::where('year', $year)
+            ->where('month', $month)
+            ->where('department_id', $deptId)
+            ->first()
+            ?? MonthlyOpsReport::where('year', $year)->where('month', $month)->first();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'what_went_well' => $report?->delivery_summary ?? '',
+                'what_went_wrong' => $report?->risk_notes ?? '',
+                'next_month_focus' => $report?->next_month_focus ?? '',
+            ],
+        ]);
+    }
+
+    /**
+     * Save "What Went Well", "What Went Wrong", and "Next Month Priorities" notes for a given month/year
+     */
+    public function saveNotes(Request $request)
+    {
+        $year = (int) $request->input('year', Carbon::now()->year);
+        $month = (int) $request->input('month', Carbon::now()->month);
+
+        $user = Auth::user();
+        $deptId = $user?->department_id ?? Department::first()?->id ?? 1;
+
+        $report = MonthlyOpsReport::firstOrNew([
+            'year' => $year,
+            'month' => $month,
+            'department_id' => $deptId,
+        ]);
+
+        if (!$report->exists) {
+            $report->owner_id = $user?->id;
+            $report->status = 'draft';
+        }
+
+        $report->delivery_summary = $request->input('what_went_well', '');
+        $report->risk_notes = $request->input('what_went_wrong', '');
+        $report->next_month_focus = $request->input('next_month_focus', '');
+        $report->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Monthly review notes saved successfully.',
+            'data' => [
+                'what_went_well' => $report->delivery_summary ?? '',
+                'what_went_wrong' => $report->risk_notes ?? '',
+                'next_month_focus' => $report->next_month_focus ?? '',
+            ],
+        ]);
+    }
 }

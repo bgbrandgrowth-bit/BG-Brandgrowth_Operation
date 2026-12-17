@@ -286,15 +286,6 @@ export default function LoginPage() {
                 </Button>
               </form>
 
-              {/* Demo Credentials */}
-              <div className="rounded-lg p-4" style={t.demoBox}>
-                <p className="text-xs font-medium mb-2" style={t.demoLabel}>Demo Credentials:</p>
-                <div className="space-y-1">
-                  <p className="text-xs font-mono" style={t.demoText}>Email: admin@bgdgm.com</p>
-                  <p className="text-xs font-mono" style={t.demoText}>Password: password</p>
-                </div>
-              </div>
-
               {/* Sign Up Link */}
               <div className="text-center">
                 <p className="text-sm" style={t.signupText}>

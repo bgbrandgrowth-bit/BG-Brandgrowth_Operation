@@ -46,6 +46,7 @@ use App\Http\Controllers\Api\Reports\MonthlyOpsReportController;
 use App\Http\Controllers\Api\Reports\DirectorReportController;
 use App\Http\Controllers\Api\Reports\ContractUtilizationReportController;
 use App\Http\Controllers\Api\Reports\MissingDataAlertController;
+use App\Http\Controllers\Api\Reports\MonthlyClientReportController;
 use App\Http\Controllers\Api\Training\KnowledgeShareController;
 use App\Http\Controllers\Api\Training\TrainingConsultingSessionController;
 use App\Http\Controllers\Api\Training\TrainingEnrollmentController;
@@ -91,6 +92,11 @@ Route::get('/studio/callsheet/{token}', [StudioProductionController::class, 'cal
 
 // Telegram bot webhook (called by Telegram servers — no auth)
 Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handle']);
+
+// Monthly Digital Client Report HTML view (public iframe embedded via Next.js same-origin rewrite)
+Route::get('/reports/monthly-client/html', [MonthlyClientReportController::class, 'html']);
+Route::get('/reports/monthly-client/data', [MonthlyClientReportController::class, 'show']);
+Route::post('/reports/monthly-client/save-insights', [MonthlyClientReportController::class, 'saveInsights']);
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -557,6 +563,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/monthly-ops', [MonthlyOpsReportController::class, 'index']);
         Route::post('/monthly-ops/generate', [MonthlyOpsReportController::class, 'generate']);
         Route::get('/monthly-ops/deliverables', [MonthlyOpsReportController::class, 'deliverables']);
+        Route::get('/monthly-ops/notes', [MonthlyOpsReportController::class, 'getNotes']);
+        Route::post('/monthly-ops/notes', [MonthlyOpsReportController::class, 'saveNotes']);
         Route::get('/monthly-ops/{id}', [MonthlyOpsReportController::class, 'show']);
         Route::patch('/monthly-ops/{id}', [MonthlyOpsReportController::class, 'update']);
         Route::post('/monthly-ops/{id}/submit', [MonthlyOpsReportController::class, 'submit']);
@@ -571,6 +579,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/director/{id}', [DirectorReportController::class, 'show']);
         Route::patch('/director/{id}', [DirectorReportController::class, 'update']);
         Route::post('/director/{id}/approve', [DirectorReportController::class, 'approve']);
+
+        // ── Monthly Digital Client Reports ─────────────────────────────────
+        Route::get('/monthly-client', [MonthlyClientReportController::class, 'show']);
+        Route::get('/monthly-client/clients', [MonthlyClientReportController::class, 'clients']);
     });
 
     // Studio routes

@@ -486,6 +486,59 @@ export default function MonthlyOpsReportPage() {
   const [error, setError] = useState<string | null>(null);
   const [isRefreshing, startRefresh] = useTransition();
 
+  // Monthly Review Notes (What Went Well / What Went Wrong / Next Month Priorities)
+  const [whatWentWell, setWhatWentWell] = useState("");
+  const [whatWentWrong, setWhatWentWrong] = useState("");
+  const [nextMonthFocus, setNextMonthFocus] = useState("");
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notesStatus, setNotesStatus] = useState<string | null>(null);
+
+  const getSelectedYearMonth = useCallback(() => {
+    if (dueMonth && dueMonth.includes("-")) {
+      const [yStr, mStr] = dueMonth.split("-");
+      return { year: parseInt(yStr, 10) || new Date().getFullYear(), month: parseInt(mStr, 10) || (new Date().getMonth() + 1) };
+    }
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  }, [dueMonth]);
+
+  useEffect(() => {
+    const { year, month } = getSelectedYearMonth();
+    apiClient.request<{ data: { what_went_well?: string; what_went_wrong?: string; next_month_focus?: string } }>(
+      `/reports/monthly-ops/notes?year=${year}&month=${month}`
+    ).then((res) => {
+      if (res?.data) {
+        setWhatWentWell(res.data.what_went_well || "");
+        setWhatWentWrong(res.data.what_went_wrong || "");
+        setNextMonthFocus(res.data.next_month_focus || "");
+      }
+    }).catch(() => {});
+  }, [getSelectedYearMonth]);
+
+  const handleSaveNotes = async () => {
+    setSavingNotes(true);
+    setNotesStatus(null);
+    try {
+      const { year, month } = getSelectedYearMonth();
+      await apiClient.request("/reports/monthly-ops/notes", {
+        method: "POST",
+        body: JSON.stringify({
+          year,
+          month,
+          what_went_well: whatWentWell,
+          what_went_wrong: whatWentWrong,
+          next_month_focus: nextMonthFocus,
+        }),
+      });
+      setNotesStatus("Saved!");
+      setTimeout(() => setNotesStatus(null), 3000);
+    } catch {
+      setNotesStatus("Save failed");
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
   // Recharts hydration guard
   useEffect(() => {
     setMounted(true);
@@ -1086,6 +1139,9 @@ export default function MonthlyOpsReportPage() {
         customerFilter: customerNameForFilters,
         assigneeFilter: assigneeNameForFilters,
         managerName: "Management Team",
+        whatWentWell,
+        whatWentWrong,
+        nextMonthFocus,
       });
 
       setPptxNotif({ type: "success", msg: "Monthly PowerPoint report exported successfully." });
@@ -1780,6 +1836,74 @@ export default function MonthlyOpsReportPage() {
                   </Card>
                 </div>
               )}
+
+              {/* Monthly Review Notes: What Went Well & What Went Wrong (for PowerPoint Export) */}
+              <Card className="border-slate-200 dark:border-slate-800 shadow-sm no-print">
+                <CardHeader className="pb-3 flex flex-row items-center justify-between gap-4 flex-wrap">
+                  <div>
+                    <CardTitle className="text-sm font-bold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Monthly Review Notes (Included in PowerPoint Summary Slides)
+                    </CardTitle>
+                    <CardDescription className="text-[11px]">
+                      Enter one point per line for What Went Well, What Went Wrong, and Next Month Priorities. Saved per month.
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {notesStatus && (
+                      <span className={`text-xs font-semibold ${notesStatus === "Saved!" ? "text-emerald-600" : "text-red-600"}`}>
+                        {notesStatus}
+                      </span>
+                    )}
+                    <Button
+                      size="sm"
+                      onClick={handleSaveNotes}
+                      disabled={savingNotes}
+                      className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                    >
+                      {savingNotes ? "Saving..." : "Save Review Notes"}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      What Went Well (Achievements)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={whatWentWell}
+                      onChange={(e) => setWhatWentWell(e.target.value)}
+                      placeholder={"Completed all 60 deliverables on time\nMagic Iron 100% delivery rate\nStrong team collaboration"}
+                      className="w-full rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/10 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-red-700 dark:text-red-400">
+                      What Went Wrong (Issues &amp; Attention)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={whatWentWrong}
+                      onChange={(e) => setWhatWentWrong(e.target.value)}
+                      placeholder={"Late client feedback on video edits\nAsset brief delays in week 2\nRevision rounds exceeded target"}
+                      className="w-full rounded-md border border-red-200 dark:border-red-800 bg-red-50/40 dark:bg-red-950/10 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-blue-700 dark:text-blue-400">
+                      Next Month Strategic Priorities
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={nextMonthFocus}
+                      onChange={(e) => setNextMonthFocus(e.target.value)}
+                      placeholder={"Lock content calendar 1 week early\nStreamline client approval flow\nBalance video editing workload"}
+                      className="w-full rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/10 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
 
               {/* Deliverables Google-Sheet Style Table */}
               {pptxNotif && (

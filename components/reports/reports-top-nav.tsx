@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import {
   BarChart3, Activity, CheckSquare, Layers, ClipboardList,
   Users, UserCheck, TrendingUp, PieChart, AlertTriangle,
-  ChevronRight
+  ChevronRight, Globe
 } from "lucide-react"
 import { useRef, useEffect } from "react"
 
@@ -72,6 +72,7 @@ const REPORT_CATEGORIES: ReportCategory[] = [
       { title: "Monthly Staff", shortTitle: "Staff", href: "/reports/monthly-staff", icon: UserCheck, permission: "reports.view" },
       { title: "Monthly Ops", shortTitle: "Ops", href: "/reports/monthly-ops", icon: BarChart3, permission: "reports.ops.view" },
       { title: "Director Report", shortTitle: "Director", href: "/reports/director", icon: TrendingUp, permission: "reports.director.view" },
+      { title: "Monthly Digital Client Report", shortTitle: "Client Report", href: "/reports/monthly-client", icon: Globe },
     ],
   },
   {
@@ -92,7 +93,7 @@ export function ReportsTopNav() {
   const { hasAnyPermission, hasAnyRole } = useAuth()
   const tier2Ref = useRef<HTMLDivElement>(null)
 
-  const isSuperAdmin = hasAnyRole(["admin", "super_admin"])
+  const isSuperAdmin = hasAnyRole(["admin", "super_admin", "administrator", "Administrator"])
 
   const canSeeItem = (item: ReportSubItem): boolean => {
     if (isSuperAdmin) return true

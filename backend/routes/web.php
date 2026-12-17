@@ -27,3 +27,6 @@ $serveStorage = function (string $path) {
 Route::get('/storage-file/{path}', $serveStorage)->where('path', '.*');
 Route::get('/storage/{path}', $serveStorage)->where('path', '.*');
 
+// Monthly Digital Client Report HTML view (exact replica of template)
+Route::get('/reports/monthly-client/view', [\App\Http\Controllers\Api\Reports\MonthlyClientReportController::class, 'html']);
+

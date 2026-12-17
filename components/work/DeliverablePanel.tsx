@@ -46,7 +46,8 @@ const fmtMonthKey = (key: string) => {
 const TYPE_BADGE: Record<string, string> = {
   design                 : "bg-violet-100 text-violet-700",
   video                  : "bg-red-100    text-red-700",
-  production             : "bg-red-100    text-red-700",
+  production             : "bg-violet-100 text-violet-700",
+  posting                : "bg-sky-100    text-sky-700",
   post                   : "bg-blue-100   text-blue-700",
   "content-creation"     : "bg-blue-100   text-blue-700",
   "social-media"         : "bg-blue-100   text-blue-700",
@@ -67,7 +68,8 @@ const formatTypeLabel = (type: string | null | undefined): string => {
   if (t === "social-media") return "Social Media"
   if (t === "digital-marketing") return "Digital Marketing"
   if (t === "performance-marketing") return "Performance Marketing"
-  if (t === "production") return "Production"
+  if (t === "production") return "🎬 Production"
+  if (t === "posting") return "📢 Posting"
   if (t === "video") return "Video"
   if (t === "design") return "Design"
   if (t === "post") return "Post"

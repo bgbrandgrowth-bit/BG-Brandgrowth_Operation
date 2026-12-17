@@ -20,7 +20,7 @@ import {
   Code2, FolderOpen, FlaskConical, TrendingUp, TrendingDown, Receipt, CreditCard, Tag, Wallet,
   Bell, PieChart, History,
   Sliders, LayoutTemplate, FileCheck, ShieldCheck,
-  LayoutGrid, BookOpen, CalendarDays,
+  LayoutGrid, BookOpen, CalendarDays, Globe,
 } from "lucide-react"
 
 export interface NavItem {
@@ -231,6 +231,7 @@ export const reportsTopNavigation: NavItem[] = [
   { title: "Monthly Staff Report",   href: "/reports/monthly-staff",        icon: UserCheck,     permissions: ["reports.view"] },
   { title: "Monthly Ops Report",     href: "/reports/monthly-ops",          icon: BarChart3,     permissions: ["reports.ops.view"] },
   { title: "Director Report",        href: "/reports/director",             icon: TrendingUp,    permissions: ["reports.director.view"] },
+  { title: "Monthly Digital Client Report", href: "/reports/monthly-client", icon: Globe,         permissions: ["reports.view"] },
   { title: "Contract Utilization",   href: "/reports/contract-utilization", icon: PieChart,      permissions: ["reports.view"] },
   { title: "Missing Data Alerts",    href: "/reports/missing-data-alerts",  icon: AlertTriangle, permissions: ["reports.view"] },
 ]

@@ -680,7 +680,7 @@ class ClientPortalController extends Controller
             }
 
             $requestTitle = (string) ($item->title ?? $request->input('title', 'Untitled Request'));
-            $requestType  = (string) ($item->type ?? $request->input('type', 'other'));
+            $requestType  = ucwords(str_replace(['-', '_'], ' ', (string) ($item->type ?? $request->input('type', 'other'))));
             $statusLabel  = ucwords(str_replace(['-', '_'], ' ', (string) ($item->status ?? 'new')));
             $priorityLabel = ucwords(str_replace(['-', '_'], ' ', (string) ($item->priority ?? $request->input('priority', 'medium'))));
             $dueDateLabel = $item->due_date ? \Carbon\Carbon::parse($item->due_date)->format('Y-m-d') : '-';

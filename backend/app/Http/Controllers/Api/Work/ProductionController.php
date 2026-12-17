@@ -2878,7 +2878,7 @@ class ProductionController extends Controller
                     $deliverable->update([
                         'service_id'              => $deliverable->service_id ?? $item->service_id,
                         'name'                    => $request->input('name') ?: $item->title,
-                        'type'                    => $this->resolveValidType($request->input('type'), $request->input('name') ?: $item->title, $item->service?->name),
+                        'type'                    => $this->resolveValidType($request->input('type') ?: $item->type, $request->input('name') ?: $item->title, $item->service?->name),
                         'due_date'                => $request->due_date,
                         'assigned_team'           => $request->assigned_team,
                         'assigned_to'             => $request->input('default_assignee_id') ?: $request->input('assigned_to'),
@@ -2901,7 +2901,7 @@ class ProductionController extends Controller
                     'contract_period_id'      => $period->id,
                     'catalogue_id'            => $catalogue?->id,
                     'name'                    => $request->input('name') ?: $item->title,
-                    'type'                    => $this->resolveValidType($request->input('type'), $request->input('name') ?: $item->title, $item->service?->name),
+                    'type'                    => $this->resolveValidType($request->input('type') ?: $item->type, $request->input('name') ?: $item->title, $item->service?->name),
                     'status'                  => 'pending',
                     'due_date'                => $request->due_date,
                     'assigned_team'           => $request->assigned_team,
